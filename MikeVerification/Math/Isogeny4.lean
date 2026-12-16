@@ -23,7 +23,8 @@ Let `K = (t, y₄)` be a point of order 4 on `E_A : y² = x³ + A x² + x` whose
   exactly when `(X : Z)` is the abscissa of a point of `⟨K⟩ = {O, ±K, [2]K}`.
 * `codomain_isElliptic`: `E_{A'}` is an elliptic curve.
 
-The statements about points of Mathlib's group are assembled in `Refine/XOnly.lean`.
+The statements about points of Mathlib's group are assembled in `Refine/XOnly.lean`; the
+composition of several steps is treated in `Math/IsogenyChain.lean`.
 -/
 
 namespace MikeVerification.Math
@@ -145,6 +146,38 @@ theorem eval_snd_eq_zero_iff {X4 Z4 X Z t x : F} (hZ4 : Z4 ≠ 0) (hZ : Z ≠ 0)
 
 /-! ### Points of order 4 -/
 
+/-- The algebra behind `rel_of_order_four`: if `α = x([2]K)` is a root of `x² + A x + 1`, then
+`A` is determined by `t = x(K)`. -/
+theorem rel_core (h2 : (2 : F) ≠ 0) {A t α : F} (hα0 : α ≠ 0) (hα2 : α ^ 2 + A * α + 1 = 0)
+    (hts : t * (t ^ 2 + A * t + 1) ≠ 0)
+    (h4 : 4 * α * (t * (t ^ 2 + A * t + 1)) = (t ^ 2 - 1) ^ 2) :
+    Rel A t ∧ 2 * α * t = t ^ 2 + 1 ∧ t ≠ 0 ∧ t ^ 2 ≠ 1 ∧ t ^ 2 + 1 ≠ 0 := by
+  set s := t ^ 2 + A * t + 1 with hs
+  have ht : t ≠ 0 := left_ne_zero_of_mul hts
+  have hs0 : s ≠ 0 := right_ne_zero_of_mul hts
+  have h4' : (4 : F) ≠ 0 := by rw [show (4 : F) = 2 * 2 by norm_num]; exact mul_ne_zero h2 h2
+  have hsq : (2 * (t ^ 2 + 1) * s - (t ^ 2 - 1) ^ 2) ^ 2 = 0 := by
+    linear_combination (16 * t ^ 2 * s ^ 2) * hα2 +
+      (-(4 * α * t * s) - (t ^ 2 - 1) ^ 2 - 4 * s * (s - 1 - t ^ 2)) * h4
+  have hlin : 2 * (t ^ 2 + 1) * s = (t ^ 2 - 1) ^ 2 := by
+    have := pow_eq_zero_iff (two_ne_zero) |>.mp hsq
+    linear_combination this
+  have ht1 : t ^ 2 ≠ 1 := by
+    intro h1
+    have : 4 * α * (t * s) = 0 := by rw [h4, h1]; ring
+    exact mul_ne_zero (mul_ne_zero h4' hα0) hts this
+  have ht2 : t ^ 2 + 1 ≠ 0 := by
+    intro h1
+    have : (t ^ 2 - 1) ^ 2 = 0 := by rw [← hlin, h1]; ring
+    have h' : t ^ 2 - 1 = 0 := pow_eq_zero_iff (two_ne_zero) |>.mp this
+    apply h2
+    linear_combination h1 - h'
+  refine ⟨?_, ?_, ht, ht1, ht2⟩
+  · rw [Rel]; linear_combination hlin
+  · have h0 : 2 * (s * (2 * α * t - (t ^ 2 + 1))) = 0 := by linear_combination h4 - hlin
+    have := (mul_eq_zero.mp ((mul_eq_zero.mp h0).resolve_left h2)).resolve_left hs0
+    linear_combination this
+
 /-- **A point of order 4 determines the curve.** If `K = (t, y₄)` lies on `E_A` and
 `[2]K = (α, 0)` with `α ≠ 0` (so `K` has order 4 and `[2]K ≠ (0, 0)`), then
 `2 t (t² + 1) A = -(t⁴ + 6t² + 1)` and `2 α t = t² + 1`. -/
@@ -182,38 +215,11 @@ theorem rel_of_order_four [DecidableEq F] (h2 : (2 : F) ≠ 0) {A t y4 α : F}
   have hα2 : α ^ 2 + A * α + 1 = 0 := by
     have : α * (α ^ 2 + A * α + 1) = 0 := by linear_combination -eα
     exact (mul_eq_zero.mp this).resolve_left hα0
-  set s := t ^ 2 + A * t + 1 with hs
-  have hy : y4 ^ 2 = t * s := by rw [eK, hs]; ring
-  have hts : t * s ≠ 0 := by rw [← hy]; exact pow_ne_zero _ hy4
-  have ht : t ≠ 0 := left_ne_zero_of_mul hts
-  have hs0 : s ≠ 0 := right_ne_zero_of_mul hts
-  have h4 : 4 * α * t * s = (t ^ 2 - 1) ^ 2 := by rw [← hdbl, hy]; ring
-  -- the two conditions force `2 (t² + 1) s = (t² - 1)²`
-  have hsq : (2 * (t ^ 2 + 1) * s - (t ^ 2 - 1) ^ 2) ^ 2 = 0 := by
-    linear_combination (16 * t ^ 2 * s ^ 2) * hα2 +
-      (-(4 * α * t * s) - (t ^ 2 - 1) ^ 2 - 4 * s * (s - 1 - t ^ 2)) * h4
-  have hlin : 2 * (t ^ 2 + 1) * s = (t ^ 2 - 1) ^ 2 := by
-    have := pow_eq_zero_iff (two_ne_zero) |>.mp hsq
-    linear_combination this
-  have ht1 : t ^ 2 ≠ 1 := by
-    intro h1
-    have : α * (4 * y4 ^ 2) = 0 := by rw [hdbl, h1]; ring
-    rcases mul_eq_zero.mp this with h' | h'
-    · exact hα0 h'
-    · have h4' : (4 : F) ≠ 0 := by
-        rw [show (4 : F) = 2 * 2 by norm_num]; exact mul_ne_zero h2 h2
-      exact pow_ne_zero 2 hy4 ((mul_eq_zero.mp h').resolve_left h4')
-  have ht2 : t ^ 2 + 1 ≠ 0 := by
-    intro h1
-    have : (t ^ 2 - 1) ^ 2 = 0 := by rw [← hlin, h1]; ring
-    have h' : t ^ 2 - 1 = 0 := pow_eq_zero_iff (two_ne_zero) |>.mp this
-    apply h2
-    linear_combination h1 - h'
-  refine ⟨?_, ?_, hy4, ht, ht1, ht2⟩
-  · rw [Rel]; linear_combination hlin
-  · have h0 : 2 * (s * (2 * α * t - (t ^ 2 + 1))) = 0 := by linear_combination h4 - hlin
-    have := (mul_eq_zero.mp ((mul_eq_zero.mp h0).resolve_left h2)).resolve_left hs0
-    linear_combination this
+  have hy : y4 ^ 2 = t * (t ^ 2 + A * t + 1) := by rw [eK]; ring
+  have hts : t * (t ^ 2 + A * t + 1) ≠ 0 := by rw [← hy]; exact pow_ne_zero _ hy4
+  obtain ⟨hrel, hαt, ht, ht1, ht2⟩ :=
+    rel_core h2 hα0 hα2 hts (by rw [← hy]; linear_combination hdbl)
+  exact ⟨hrel, hαt, hy4, ht, ht1, ht2⟩
 
 /-! ### The image of a point lies on the codomain -/
 

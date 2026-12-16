@@ -12,7 +12,10 @@ A Montgomery curve `y² = x³ + A x² + x` is represented projectively by `(A24 
 `xdbl` is proved to compute the abscissa of `[2] P` in `MikeVerification.Refine.XOnly`. The
 4-isogeny formulas are those of Costello–Hisil; `Refine.XOnly.fourIsogeny_correct` proves that
 one step sends its kernel to the point at infinity and every other point to a point of the
-codomain curve. The composition along the strategy is not verified (see `Trusted`).
+codomain curve. `Refine.IsogenyChain.fourIsogenyChain_spec` proves that the traversal of the
+strategy below computes the chain in which each kernel is obtained by repeated doubling, and
+that every step gets a kernel of exact order 4. That the codomain is the quotient by `⟨[4]K⟩`
+is not verified (see `Trusted`).
 -/
 
 namespace MikeVerification.Impl

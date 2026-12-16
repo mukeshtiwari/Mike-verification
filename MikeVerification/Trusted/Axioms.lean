@@ -43,12 +43,16 @@ Proved since the first version, and no longer in the "tested only" list:
   checks as `torsionBasis`; `Impl.Mike.Setup.check`.)
 * the Costello–Hisil 4-isogeny formulas (`Math.Isogeny4`, `Refine.XOnly.fourIsogeny_correct`):
   one step maps the kernel to the point at infinity and every other point of `E_A` to a point
-  of the codomain curve `E_{A'}`.
+  of the codomain curve `E_{A'}`;
+* that the 4-isogeny chain of KeyGen is well defined (`Math.IsogenyChain`,
+  `Refine.IsogenyChain.publicKey_spec`): a step commutes with doubling on abscissae, the
+  strategy-based chain computes the reference chain, and so every step is applied to a kernel
+  of exact order 4 whose double is not `(0, 0)`, the precondition of the formulas.
 
 Still outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
 
-* that a 4-isogeny step is a group homomorphism, and hence that the chain of `e/2` steps along
-  the balanced strategy computes `E_{M,0}/⟨[4]K⟩`;
+* that a 4-isogeny step is a group homomorphism, and hence that the codomain of the chain of
+  `e/2` steps is `E_{M,0}/⟨[4]K⟩`; what `normalise` does to its coefficient;
 * that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
 * the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
   (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:

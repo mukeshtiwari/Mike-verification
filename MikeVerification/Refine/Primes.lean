@@ -3,6 +3,7 @@ import MikeVerification.Math.Params
 import MikeVerification.Math.Primality
 import MikeVerification.Refine.Protocol
 import MikeVerification.Refine.Torsion
+import MikeVerification.Refine.IsogenyChain
 
 /-!
 # The concrete MIKE parameter sets
@@ -17,7 +18,9 @@ For each of the six parameter sets of `Impl.Mike` this file proves
 * correctness of MIKE with the primality hypothesis discharged (`mike_correct_fastI`, …);
 * that `-1` is not a square mod `p` (instances), so that `𝔽_{p²} = 𝔽_p(i)` is a field and the
   results of `Refine.Torsion` apply with no hypothesis on the parameters (`setup_basis_fastI`,
-  …: the basis `(P₀, Q₀)` returned by `setup` has order `2^{e+2}`).
+  …: the basis `(P₀, Q₀)` returned by `setup` has order `2^{e+2}`);
+* that the 4-isogeny chain of KeyGen is well defined for every valid secret key
+  (`keyGen_chain_fastI`, …, from `Refine.IsogenyChain.publicKey_spec`).
 -/
 
 namespace MikeVerification.Refine.Primes
@@ -135,6 +138,39 @@ theorem setup_basis_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = som
     ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
       ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 758 :=
   (setup_spec h).2
+
+end
+
+/-! ### The 4-isogeny chain of KeyGen for the concrete parameter sets -/
+
+section
+open Refine.IsogenyChain
+
+theorem validSk_odd {pr : Impl.Mike.Prm} {x : ℕ} (hx : ValidSk pr x) : Odd x :=
+  Nat.odd_iff.mpr (by have := hx.1; omega)
+
+/-- For FastMIKE-I, whenever `setup` succeeds, KeyGen on a valid secret key `x` runs `e/2 = 114`
+four-isogenies, each with a kernel of exact order 4 not above `(0, 0)`, and its public key is
+`normalise` applied to a point of order 4 on the resulting elliptic curve (`KeyGenChain`). The
+same statement holds for the other parameter sets. -/
+theorem keyGen_chain_fastI {S : Setup fastI.p} (h : setup fastI = some S) {x : ℕ}
+    (hx : ValidSk fastI x) : KeyGenChain fastI S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+theorem keyGen_chain_fastIII {S : Setup fastIII.p} (h : setup fastIII = some S) {x : ℕ}
+    (hx : ValidSk fastIII x) : KeyGenChain fastIII S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+theorem keyGen_chain_fastV {S : Setup fastV.p} (h : setup fastV = some S) {x : ℕ}
+    (hx : ValidSk fastV x) : KeyGenChain fastV S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+theorem keyGen_chain_rigorousI {S : Setup rigorousI.p} (h : setup rigorousI = some S) {x : ℕ}
+    (hx : ValidSk rigorousI x) : KeyGenChain rigorousI S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+theorem keyGen_chain_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousIII = some S) {x : ℕ}
+    (hx : ValidSk rigorousIII x) : KeyGenChain rigorousIII S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+theorem keyGen_chain_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) {x : ℕ}
+    (hx : ValidSk rigorousV x) : KeyGenChain rigorousV S x :=
+  publicKey_spec h (by decide) (by decide) (validSk_odd hx)
 
 end
 
