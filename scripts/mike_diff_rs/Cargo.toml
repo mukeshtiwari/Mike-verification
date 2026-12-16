@@ -1,0 +1,15 @@
+[package]
+name = "mike_diff_rs"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+conservative_parameters = ["mike_rs/conservative_parameters"]
+
+[dependencies]
+mike_rs = { path = "mike_rs" }
+rand_core = "0.9"
+fp2 = "0.5.1"
+
+[profile.release]
+debug = false

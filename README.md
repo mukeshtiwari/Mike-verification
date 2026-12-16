@@ -6,19 +6,115 @@ Lean 4 / Mathlib formalisation of the MIKE post-quantum NIKE (`mike.pdf`).
 
 ```
 MikeVerification/
-  Trusted/   -- axioms: Vélu existence, Hasse, Thm 4.2, module-action commutativity
-  Math/      -- layer 2: Params, ZOmega, Quaternion O_0, Fp2, Montgomery, Isogeny, Theta
-  Spec/      -- protocol as pure functions over Math types (Alg. 1, 2, 3 abstractly)
-  Impl/      -- executable Lean: representations, ladders, chains, Hadamard, Algs 5–10
-  Refine/    -- Impl f = Spec f, one theorem per algorithm
-  Test/      -- #eval against mike_py / mike_rs KATs
+  Trusted/   -- the trust boundary, documented: no axioms, see below
+  Math/      -- Params, Z[ω], the maximal order O₀, 𝔽_{p²}, Appendix F ideals (Ideal),
+                Weierstrass/Montgomery curves and x-only doubling (Curves),
+                MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
+                Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange)
+  Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
+  Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
+                (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4)
+  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Theta, Invariants, Protocol)
+  Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
 ```
 
 Dependencies flow downward only: `Trusted → Math → Spec → Impl → Refine`, and `Test`
-depends on `Impl`. Only `Trusted/` may declare axioms.
+depends on `Impl`. No file declares an axiom.
+
+## What is proved, assumed and tested
+
+**Proved:**
+
+- `Refine.Fp2`: the executable `𝔽_{p²}` is isomorphic to `QuadraticAlgebra (ZMod p) (-1) 0`.
+- `Refine.Curve`: the executable affine group law (`add`, `neg`, `sub`, `dbl`, `smul`,
+  `dblIter`) is Mathlib's group law on `W(K).Point`.
+- `Refine.XOnly`: `xdbl` and `xdblIter` compute `x([2ⁿ]Q)`.
+- `Refine.Theta`: the Hadamard transforms are the character sums and square to `2^g`. The
+  fast compressed transform agrees with the full one on `[i]`-symmetric points, and
+  compression and the pseudo-inverse are correct.
+- `Math.Ideal`: the reduced norm and conjugation on `O₀`, and Examples 2.2 and 2.4. Also
+  Lemma F.2, Corollary F.1 and the 2-adic valuations of `nrd γ'`.
+- `Math.Curves`: `E₀` has `j = 1728`, the setup isomorphism is correct, and x-only doubling is
+  correct.
+- `Math.Invariants`: `S_MIKE` fixes `0`, Lemma H.4 holds, Algorithm 3 computes `J_MIKE`, and
+  Lemma H.1 (the invariants are squares of the `[i]`-adapted coordinates of Cor. G.3).
+- `Math.ThetaChange`: `|S_MIKE| = 72`; Proposition H.2 (every `GL₄(𝔽₂)` index permutation
+  preserving the `[i]`-odd indices induces an element of `S_MIKE`), by kernel computation;
+  hence Theorem 4.2 (⇒) in coordinate form: a change of `[i]`-adapted theta structure acts on
+  `I_MIKE` by `S_MIKE` and a scalar.
+- `Refine.Theta`/`Refine.Protocol`: the computed theta null points are `[i]`-symmetric
+  (Lemma H.5(1)).
+- `Refine.Invariants`: on any theta null point satisfying Lemma H.5, the executable invariants
+  are exactly `J_MIKE` normalised by `λ = 2/I₀`, so they are invariant under the conclusion
+  of Theorem 4.2.
+- `Spec.Protocol` and `Refine.Protocol`: `mike_correct` and `mike_hashed_correct`, i.e.
+  correctness of the executable `SharedSecret` and of `MIKE.SharedKey`.
+
+**Assumed** (as fields of the hypothesis structure `Refine.Protocol.MikeModel`, not as axioms):
+
+- commutativity of the module action, with gluing (Theorem 4.1), for honest keys;
+- the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2–H.3 and the theta transformation
+  formula): `[i]`-adapted null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index
+  permutation, signs and a scalar;
+- nonvanishing of the `[i]`-even adapted coordinates of computed null points;
+- Lemma H.5(2), the quadrics `F₁, …, F₆`;
+- primality of `p` (passed as `[Fact pr.p.Prime]`) and `4 ≤ e`.
+
+See `Trusted/Axioms.lean`.
+
+**Tested** (`#guard`, the build fails on a mismatch):
+
+- KeyGen, key encodings and SharedSecret for all six parameter sets against the reference
+  implementation's test vectors;
+- SHA3-256 against the FIPS 202 vectors;
+- differentially against mike_rs (see below);
+- Lemma H.5, the adapted-coordinate hypotheses, `J₁ = 3I₀` and `J_MIKE(X_AB) = J_MIKE(X_BA)`
+  on a FastMIKE-I vector.
+
+**Not covered:**
+
+- the Costello–Hisil 4-isogeny formulas and the theta 2-isogeny, gluing and doubling formulas
+  are checked only by the KATs;
+- the DRBG that maps seeds to secret keys is not ported.
+
+## Differential testing against mike_rs
+
+`scripts/difftest.py` drives the Lean implementation (compiled as the `mike_diff` executable,
+`MikeVerification/Test/DiffMain.lean`) and the Rust reference implementation
+[mike_rs](https://github.com/tensor-MIKE/mike_rs) with identical inputs and compares their
+outputs byte for byte. The inputs are:
+
+- honest key pairs with random secrets: KeyGen, then SharedSecret in both directions;
+- edge-case secrets;
+- malformed public keys: random bytes, `A ∈ 𝔽_p`, singular `A = ±2`, non-canonical
+  encodings, wrong lengths, non-normalised coefficients `−A`, `conj A`, `−conj A`, and random
+  ordinary curves.
+
+A case passes when both implementations accept with the same output or both reject.
+
+```
+scripts/setup_mike_rs.sh          # clones mike_rs at the tested commit, builds the Rust driver
+lake build mike_diff
+python3 scripts/difftest.py --lean .lake/build/bin/mike_diff \
+    --rust scripts/mike_diff_rs/target/release/mike_diff_rs --pairs 20
+python3 scripts/difftest.py --rigorous --lean .lake/build/bin/mike_diff \
+    --rust scripts/mike_diff_rs/target-rig/release/mike_diff_rs --pairs 10
+```
+
+The last runs (mike_rs commit `29052e0`) produced no differences:
+
+- FastMIKE I, III and V: 126 KeyGen and 177 SharedSecret cases;
+- RigorousMIKE I, III and V: 66 KeyGen and 117 SharedSecret cases.
+
+The first run differed on malformed keys only. The Lean implementation then accepted
+non-canonical or over-long encodings and non-normalised coefficients that mike_rs rejects.
+`Impl.Mike` now applies the same checks: `decodePk?` decodes strictly, and `sharedCodomain`
+checks that the key is normalised.
 
 ## Building
 
 ```
 lake build
 ```
+
+A full build from scratch evaluates all KATs and takes about a minute.

@@ -9,3 +9,7 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "MikeVerification"
+
+[[lean_exe]]
+name = "mike_diff"
+root = "MikeVerification.Test.DiffMain"
