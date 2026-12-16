@@ -10,7 +10,9 @@ A Montgomery curve `y² = x³ + A x² + x` is represented projectively by `(A24 
 `A24 / C24 = (A + 2) / 4`, a point on its Kummer line by `(X : Z)`.
 
 `xdbl` is proved to compute the abscissa of `[2] P` in `MikeVerification.Refine.XOnly`. The
-4-isogeny formulas are those of Costello–Hisil and are not verified here (see `Trusted`).
+4-isogeny formulas are those of Costello–Hisil; `Refine.XOnly.fourIsogeny_correct` proves that
+one step sends its kernel to the point at infinity and every other point to a point of the
+codomain curve. The composition along the strategy is not verified (see `Trusted`).
 -/
 
 namespace MikeVerification.Impl

@@ -18,8 +18,10 @@ implicitly (Appendix E.1, §4.3):
   full one (`C4.decompress_had`);
 * `C4.pseudoInv` is a projective inverse: `zᵢ · pseudoInv(z)ᵢ = ∏ⱼ zⱼ`.
 
-The 2-isogeny, gluing and doubling *formulas* themselves (Theorem 4.1, [Dar25b]) are not
-verified; they are exercised by the KATs in `Test/KAT.lean`.
+What the 2-isogeny, gluing and doubling *formulas* compute (Theorem 4.1, [Dar25b]) is not
+verified; they are exercised by the KATs in `Test/KAT.lean`. Their algebraic consistency
+(`[i]`-equivariance, `[2]0 = 0`, doubling as two 2-isogeny steps, stability of Lemma H.5 under
+the Hadamard transform) is in `Refine/ThetaIsogeny.lean`.
 -/
 
 set_option linter.unusedSectionVars false

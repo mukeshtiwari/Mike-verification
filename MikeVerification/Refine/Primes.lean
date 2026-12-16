@@ -2,6 +2,7 @@ import MikeVerification.Impl.Mike
 import MikeVerification.Math.Params
 import MikeVerification.Math.Primality
 import MikeVerification.Refine.Protocol
+import MikeVerification.Refine.Torsion
 
 /-!
 # The concrete MIKE parameter sets
@@ -13,7 +14,10 @@ For each of the six parameter sets of `Impl.Mike` this file proves
   `α = (t + i)^(p−1)` and the factorisation of `c`;
 * that the parameters satisfy the side conditions of `_root_.Params` (`Params` instances
   `fastI.params`, …) and `4 ≤ e`;
-* correctness of MIKE with the primality hypothesis discharged (`mike_correct_fastI`, …).
+* correctness of MIKE with the primality hypothesis discharged (`mike_correct_fastI`, …);
+* that `-1` is not a square mod `p` (instances), so that `𝔽_{p²} = 𝔽_p(i)` is a field and the
+  results of `Refine.Torsion` apply with no hypothesis on the parameters (`setup_basis_fastI`,
+  …: the basis `(P₀, Q₀)` returned by `setup` has order `2^{e+2}`).
 -/
 
 namespace MikeVerification.Refine.Primes
@@ -86,35 +90,83 @@ def rigorousIIIParams : _root_.Params :=
 def rigorousVParams : _root_.Params :=
   rigorousV.params rigorousV_prime (by decide) (by decide) (by decide)
 
+instance : Fact (¬ IsSquare (-1 : ZMod fastI.p)) :=
+  ⟨fastIParams.not_isSquare_neg_one⟩
+instance : Fact (¬ IsSquare (-1 : ZMod fastIII.p)) :=
+  ⟨fastIIIParams.not_isSquare_neg_one⟩
+instance : Fact (¬ IsSquare (-1 : ZMod fastV.p)) :=
+  ⟨fastVParams.not_isSquare_neg_one⟩
+instance : Fact (¬ IsSquare (-1 : ZMod rigorousI.p)) :=
+  ⟨rigorousIParams.not_isSquare_neg_one⟩
+instance : Fact (¬ IsSquare (-1 : ZMod rigorousIII.p)) :=
+  ⟨rigorousIIIParams.not_isSquare_neg_one⟩
+instance : Fact (¬ IsSquare (-1 : ZMod rigorousV.p)) :=
+  ⟨rigorousVParams.not_isSquare_neg_one⟩
+
+/-! ### The setup bases for the concrete parameter sets -/
+
+section
+open Refine.Torsion Refine.Curve
+
+/-- For FastMIKE-I, whenever `setup` succeeds (it does: `Test/KAT.lean`), `(P₀, Q₀)` is a basis
+of order `2^(e+2) = 2^230` in Mathlib's group `E_(M,0)(𝔽_(p²))`, with `Q₀` above `(0, 0)`. The
+same statement holds for the other parameter sets, by the same one-line proof. -/
+theorem setup_basis_fastI {S : Setup fastI.p} (h : setup fastI = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 230 :=
+  (setup_spec h).2
+theorem setup_basis_fastIII {S : Setup fastIII.p} (h : setup fastIII = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 342 :=
+  (setup_spec h).2
+theorem setup_basis_fastV {S : Setup fastV.p} (h : setup fastV = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 454 :=
+  (setup_spec h).2
+theorem setup_basis_rigorousI {S : Setup rigorousI.p} (h : setup rigorousI = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 374 :=
+  (setup_spec h).2
+theorem setup_basis_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousIII = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 566 :=
+  (setup_spec h).2
+theorem setup_basis_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) :
+    ∃ P Q : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point,
+      ofPoint P = S.P0 ∧ ofPoint Q = S.Q0 ∧ IsBasis P Q 758 :=
+  (setup_spec h).2
+
+end
+
 /-! ### Correctness for the concrete parameter sets (no primality hypothesis) -/
 
 section
 variable {x y : ℕ}
 
-theorem mike_correct_fastI {S} (M : MikeModel fastI S) (hx : M.valid x) (hy : M.valid y) :
+theorem mike_correct_fastI {S} (M : MikeModel fastI S) (hx : ValidSk fastI x) (hy : ValidSk fastI y) :
     sharedSecret fastI x (keyGen fastI S y).1 = sharedSecret fastI y (keyGen fastI S x).1 ∧
       (sharedSecret fastI x (keyGen fastI S y).1).isSome :=
   mike_correct M (by decide) hx hy
-theorem mike_correct_fastIII {S} (M : MikeModel fastIII S) (hx : M.valid x) (hy : M.valid y) :
+theorem mike_correct_fastIII {S} (M : MikeModel fastIII S) (hx : ValidSk fastIII x) (hy : ValidSk fastIII y) :
     sharedSecret fastIII x (keyGen fastIII S y).1 = sharedSecret fastIII y (keyGen fastIII S x).1 ∧
       (sharedSecret fastIII x (keyGen fastIII S y).1).isSome :=
   mike_correct M (by decide) hx hy
-theorem mike_correct_fastV {S} (M : MikeModel fastV S) (hx : M.valid x) (hy : M.valid y) :
+theorem mike_correct_fastV {S} (M : MikeModel fastV S) (hx : ValidSk fastV x) (hy : ValidSk fastV y) :
     sharedSecret fastV x (keyGen fastV S y).1 = sharedSecret fastV y (keyGen fastV S x).1 ∧
       (sharedSecret fastV x (keyGen fastV S y).1).isSome :=
   mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousI {S} (M : MikeModel rigorousI S) (hx : M.valid x)
-    (hy : M.valid y) :
+theorem mike_correct_rigorousI {S} (M : MikeModel rigorousI S) (hx : ValidSk rigorousI x)
+    (hy : ValidSk rigorousI y) :
     sharedSecret rigorousI x (keyGen rigorousI S y).1 = sharedSecret rigorousI y (keyGen rigorousI S x).1 ∧
       (sharedSecret rigorousI x (keyGen rigorousI S y).1).isSome :=
   mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousIII {S} (M : MikeModel rigorousIII S) (hx : M.valid x)
-    (hy : M.valid y) :
+theorem mike_correct_rigorousIII {S} (M : MikeModel rigorousIII S) (hx : ValidSk rigorousIII x)
+    (hy : ValidSk rigorousIII y) :
     sharedSecret rigorousIII x (keyGen rigorousIII S y).1 = sharedSecret rigorousIII y (keyGen rigorousIII S x).1 ∧
       (sharedSecret rigorousIII x (keyGen rigorousIII S y).1).isSome :=
   mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousV {S} (M : MikeModel rigorousV S) (hx : M.valid x)
-    (hy : M.valid y) :
+theorem mike_correct_rigorousV {S} (M : MikeModel rigorousV S) (hx : ValidSk rigorousV x)
+    (hy : ValidSk rigorousV y) :
     sharedSecret rigorousV x (keyGen rigorousV S y).1 = sharedSecret rigorousV y (keyGen rigorousV S x).1 ∧
       (sharedSecret rigorousV x (keyGen rigorousV S y).1).isSome :=
   mike_correct M (by decide) hx hy

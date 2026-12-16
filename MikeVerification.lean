@@ -7,6 +7,7 @@ import MikeVerification.Math.Quaternion
 import MikeVerification.Math.Fp2
 import MikeVerification.Math.Ideal
 import MikeVerification.Math.Curves
+import MikeVerification.Math.Isogeny4
 import MikeVerification.Math.Invariants
 import MikeVerification.Math.ThetaChange
 import MikeVerification.Math.Primality
@@ -23,8 +24,10 @@ import MikeVerification.Refine.Basic
 import MikeVerification.Refine.Fp2
 import MikeVerification.Refine.Curve
 import MikeVerification.Refine.XOnly
+import MikeVerification.Refine.Torsion
 import MikeVerification.Refine.Theta
 import MikeVerification.Refine.Invariants
+import MikeVerification.Refine.ThetaIsogeny
 import MikeVerification.Refine.Protocol
 import MikeVerification.Refine.Primes
 import MikeVerification.Test.KAT

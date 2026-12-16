@@ -9,14 +9,15 @@ MikeVerification/
   Trusted/   -- the trust boundary, documented: no axioms, see below
   Math/      -- Params, Z[ω], the maximal order O₀, 𝔽_{p²}, Appendix F ideals (Ideal),
                 Weierstrass/Montgomery curves and x-only doubling (Curves),
+                the Costello–Hisil 4-isogeny formulas (Isogeny4),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
                 an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
                 (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4)
-  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Theta, Invariants, Protocol),
-                the concrete parameter sets (Primes)
+  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, Theta, ThetaIsogeny,
+                Invariants, Protocol), the concrete parameter sets (Primes)
   Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
 ```
 
@@ -31,6 +32,25 @@ depends on `Impl`. No file declares an axiom.
 - `Refine.Curve`: the executable affine group law (`add`, `neg`, `sub`, `dbl`, `smul`,
   `dblIter`) is Mathlib's group law on `W(K).Point`.
 - `Refine.XOnly`: `xdbl` and `xdblIter` compute `x([2ⁿ]Q)`.
+- `Refine.Torsion`: the torsion bases have the orders the paper requires. The run-time checks of
+  `torsionBasis` are turned into a proof: whenever `torsionBasis`, `kernelData` or `setup`
+  succeeds, the points returned are points `P`, `Q` of Mathlib's group of order exactly `2ⁿ`,
+  independent (`aP + bQ = 0` forces `2ⁿ ∣ a, b`), with `[2ⁿ⁻¹]Q = (0, 0)`. `kernelData_spec`
+  also identifies every point `kernelData` returns (Scholten basis of order 8, diagonal basis of
+  order 16, chain kernel, gluing basis) as a combination of that basis, and
+  `keyGen_kernel_spec` shows the KeyGen kernel generator `P₀ + [x]Q₀` has order `2^{e+2}` and,
+  for odd `x`, does not lie above `(0, 0)`.
+- `Math.Isogeny4` and `Refine.XOnly`: the Costello–Hisil 4-isogeny formulas
+  (`fourIsogeny_correct`). For a kernel generator `K = (t, y₄)` of order 4 with
+  `[2]K ≠ (0, 0)` on `E_A`: the coefficient is determined by `t`; the codomain constants are
+  those of the elliptic curve `E_{A'}`, `A' = 4t⁴ − 2`; every point of `⟨K⟩` is sent to the
+  point at infinity; every other point of `E_A(𝔽_{p²})` is sent to the abscissa of a nonzero
+  point of Mathlib's `E_{A'}(𝔽_{p²})`.
+- `Refine.ThetaIsogeny`: algebraic consistency of the theta formulas. Lemma H.5 is self-dual
+  (the Hadamard transform maps the quadrics `F₁, …, F₆` to combinations of themselves on
+  `[i]`-symmetric points), so a codomain null point satisfies it as soon as the dual null
+  point output by Algorithm 4 does; the 2-isogeny and doubling formulas commute with the
+  action of `[i]`; `[2]0 = 0`; and doubling is the composition of two 2-isogeny steps.
 - `Refine.Theta`: the Hadamard transforms are the character sums and square to `2^g`. The
   fast compressed transform agrees with the full one on `[i]`-symmetric points, and
   compression and the pseudo-inverse are correct.
@@ -50,7 +70,10 @@ depends on `Impl`. No file declares an axiom.
   are exactly `J_MIKE` normalised by `λ = 2/I₀`, so they are invariant under the conclusion
   of Theorem 4.2.
 - `Spec.Protocol` and `Refine.Protocol`: `mike_correct` and `mike_hashed_correct`, i.e.
-  correctness of the executable `SharedSecret` and of `MIKE.SharedKey`.
+  correctness of the executable `SharedSecret` and of `MIKE.SharedKey`. Honest keys are the
+  concrete set `ValidSk` (`x ≡ 3 mod 8`, `x < 2^e`), proved to be exactly the image of the
+  sampling map `skOfBytes`; `mike_correct_bytes` states correctness for any two sampled keys
+  with no validity hypothesis.
 - `Math.Primality` and `Refine.Primes`: the six primes `p = c · 2^f − 1` are prime. The
   proof is an `N + 1` test in `(ℤ/N)[i]`: Frobenius on `(ℤ/q)[i]` for the least prime factor
   `q`. Each certificate is a small `t` with `α = (t + i)^(p−1)` and the factorisation of `c`.
@@ -60,7 +83,10 @@ depends on `Impl`. No file declares an axiom.
 
 **Assumed** (as fields of the hypothesis structure `Refine.Protocol.MikeModel`, not as axioms):
 
-- commutativity of the module action, with gluing (Theorem 4.1), for honest keys;
+- commutativity of the module action, with gluing (Theorem 4.1), for honest keys. The set of
+  honest keys is fixed (`ValidSk`), not a field of the model, so the model cannot be satisfied
+  vacuously: it has to produce both codomains and an isomorphism for every pair of keys that
+  KeyGen can output;
 - the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2–H.3 and the theta transformation
   formula): `[i]`-adapted null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index
   permutation, signs and a scalar;
@@ -83,8 +109,15 @@ See `Trusted/Axioms.lean`.
 
 **Not covered:**
 
-- the Costello–Hisil 4-isogeny formulas and the theta 2-isogeny, gluing and doubling formulas
-  are checked only by the KATs;
+- that the *chain* of 4-isogenies of KeyGen computes `E_{M,0}/⟨[4]K⟩` (each step is proved to
+  map points to points and to kill its kernel; that it is a group homomorphism, and hence the
+  composition along the balanced strategy, is not);
+- that `P`, `Q` generate all of `E[2ⁿ]` (they generate a subgroup `≅ (ℤ/2ⁿ)²`; equality needs
+  `#E[2ⁿ] = 4ⁿ`, which Mathlib does not have);
+- what the theta 2-isogeny, gluing and doubling formulas compute geometrically. They are
+  exercised by the KATs, and `Refine.ThetaIsogeny` proves their algebraic consistency, but the
+  quadrics of Lemma H.5(2) at a codomain are not a formal consequence of the formulas (they
+  fail on random inputs), so `weilQuadrics` stays a hypothesis;
 - the DRBG that maps seeds to secret keys is not ported.
 
 ## Differential testing against mike_rs

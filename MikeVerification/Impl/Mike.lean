@@ -11,7 +11,8 @@ in `MikeVerification.Test.KAT` check KeyGen and SharedSecret against their test 
 * `Prm`: the public parameters `p = c·2^f - 1`, `e` (no proofs; see `Params` for the
   mathematical version). The six parameter sets of §4.5 are `fastI` … `rigorousV`.
 * `Setup` (§4.1, §4.4 `MIKE.Setup`): the Montgomery model `E_{M,0}` of `E₀' : y² = x³ - x` and
-  the basis `(P₀, Q₀)` of `E_{M,0}[2^{e+2}]`.
+  the basis `(P₀, Q₀)` of `E_{M,0}[2^{e+2}]`. `setup` validates what it computed
+  (`Setup.check`), which is what lets `Refine.Torsion.setup_spec` prove the orders.
 * `keyGen` (Algorithm 1) from a secret scalar `x ≡ 3 mod 8`.
 * `sharedSecret` (Algorithm 2), with the invariants of Algorithm 3 hashed with SHA3-256.
 -/
@@ -90,7 +91,7 @@ def findP (pr : Prm) : ℕ → ℕ → Option (Pt (Fp2 pr.p))
 `[2^{f-2}]Q` above `(-1, 0)`, halved to `E₀'[2^f]`, reduced to `E₀'[2^{e+2}]`, and pushed to the
 Montgomery model by `(x, y) ↦ ((x + 1)s, y s u)`, `s = 1/√2`, `u = √s`, `A = -3s` (which sends
 `Q` above `(0, 0)`). -/
-def setup (pr : Prm) : Option (Setup pr.p) := do
+def setupRaw (pr : Prm) : Option (Setup pr.p) := do
   let E := E0' pr.p
   let P ← findP pr 1000 1
   let Q : Pt (Fp2 pr.p) := .some (-P.x) (Fp2.i * P.y)
@@ -105,6 +106,21 @@ def setup (pr : Prm) : Option (Setup pr.p) := do
     | .zero => .zero
     | .some x y => .some ((x + 1) * s) (y * (s * u))
   return ⟨-3 * s, iso P0, iso Q0⟩
+
+/-- Run-time validation of a setup, with the same checks as `Curve.torsionBasis`: the curve is
+non-singular, `P₀` and `Q₀` lie on it, `[2^{e+2}]P₀ = 0`, and `[2^{e+1}]P₀ ≠ 0` differs from
+`[2^{e+1}]Q₀ = (0, 0)`. `Refine.Torsion.setup_spec` turns these checks into the statement that
+`(P₀, Q₀)` is a basis of order `2^{e+2}` with `Q₀` above `(0, 0)`. -/
+def Setup.check (pr : Prm) (S : Setup pr.p) : Bool :=
+  let E := Curve.montgomery S.A0
+  let P2 := E.dblIter (pr.e + 1) S.P0
+  let Q2 := E.dblIter (pr.e + 1) S.Q0
+  decide (S.A0 ^ 2 ≠ 4) && decide (E.onCurve S.P0) && decide (E.onCurve S.Q0) &&
+    (E.dbl P2).isZero && !P2.isZero && Q2 == .some 0 0 && P2 != Q2
+
+/-- `MIKE.Setup`: `setupRaw`, validated by `Setup.check` (`none` if a check fails; it does not
+for the parameter sets of §4.5, see `Test/KAT.lean`). -/
+def setup (pr : Prm) : Option (Setup pr.p) := (setupRaw pr).filter (Setup.check pr)
 
 /-! ### KeyGen (Algorithm 1) -/
 

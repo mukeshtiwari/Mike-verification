@@ -10,7 +10,10 @@ here enter as *explicit hypotheses*, bundled in the structure
 parameters `pr` and setup `S` consists of:
 
 * `commute`: for honest secret keys, both parties' codomain computations succeed and produce
-  isomorphic abelian fourfolds. This is the commutativity of the module action (Theorem 2.3,
+  isomorphic abelian fourfolds. "Honest" is not a parameter of the model: it is the predicate
+  `Refine.Protocol.ValidSk` (`x ≡ 3 mod 8`, `x < 2^e`), proved to be the image of the sampling
+  map `skOfBytes`. So the hypotheses cannot be satisfied vacuously, and `mike_correct_bytes`
+  has no validity hypothesis left. This is the commutativity of the module action (Theorem 2.3,
   Appendix B) together with Kani's lemma and the gluing of Theorem 4.1 (Algorithms 5–10).
 * `thetaChange`: the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2, H.3 and the theta
   transformation formula [Dar25b, Thm 6.2.10], [Rob23, App. B.1]). In the `[i]`-adapted
@@ -24,16 +27,33 @@ parameters `pr` and setup `S` consists of:
   are nonzero (genericity; `I₀ ≠ 0` is a special case).
 * `weilQuadrics`: Lemma H.5(2): the quadrics `F₁, …, F₆` of Eq. (23) vanish at honestly
   computed theta null points. (Lemma H.5(1), the `[i]`-symmetry, is proved for the implementation:
-  `Refine.Protocol.sharedCodomain_isSym`.)
+  `Refine.Protocol.sharedCodomain_isSym`.) By `Refine.ThetaIsogeny.weilQuadrics_ofInvDual` it is
+  enough to know the quadrics at the *dual* null point output by Algorithm 4, because Lemma H.5
+  is stable under the Hadamard transform. It is not a formal consequence of the isogeny
+  formulas: the quadrics fail at the codomain computed from random inputs.
 
 `Test/Invariants.lean` evaluates `nonvanishing` and `weilQuadrics`, and the consequence
 `J_MIKE(X_AB) = J_MIKE(X_BA)` of `commute` and `thetaChange`, on a known-answer vector.
 
-Also outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
+Proved since the first version, and no longer in the "tested only" list:
 
-* the Costello–Hisil 4-isogeny formulas (`Impl.XOnly.fourIsogeny*`);
-* the theta-model 2-isogeny, gluing and doubling formulas (`Impl.Theta`, `Impl.Gluing`);
-* the torsion-basis and normalisation choices of `mike_py` (`Impl.Curve.torsionBasis`,
+* the torsion bases (`Refine.Torsion`): whenever `torsionBasis`, `kernelData` or `setup`
+  succeeds, the points are a basis of order exactly `2ⁿ` of a subgroup `≅ (ℤ/2ⁿ)²` of Mathlib's
+  group of points, with `Q` above `(0, 0)`. (`setup` now validates its output with the same
+  checks as `torsionBasis`; `Impl.Mike.Setup.check`.)
+* the Costello–Hisil 4-isogeny formulas (`Math.Isogeny4`, `Refine.XOnly.fourIsogeny_correct`):
+  one step maps the kernel to the point at infinity and every other point of `E_A` to a point
+  of the codomain curve `E_{A'}`.
+
+Still outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
+
+* that a 4-isogeny step is a group homomorphism, and hence that the chain of `e/2` steps along
+  the balanced strategy computes `E_{M,0}/⟨[4]K⟩`;
+* that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
+* the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
+  (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:
+  `[i]`-equivariance, `[2]0 = 0`, doubling as two 2-isogeny steps;
+* that the deterministic choices agree with `mike_py` byte for byte (`Impl.Curve.torsionBasis`,
   `Impl.Mike.normalise`).
 
 The generic correctness theorems take `[Fact pr.p.Prime]` and `4 ≤ pr.e` as arguments. For the
