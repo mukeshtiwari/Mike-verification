@@ -264,14 +264,8 @@ theorem torsionBasis_inv {E : Impl.Curve (Fp2 p)} {n : ℕ} {P Q : Pt (Fp2 p)}
 
 variable [Fact p.Prime] [Fact (¬ IsSquare (-1 : ZMod p))]
 
-/-- `2 ≠ 0` in `𝔽_{p²}`: `-1` is a square in characteristic two. -/
-theorem two_ne_zero : (2 : Fp2 p) ≠ 0 := by
-  intro h
-  apply (Fact.out : ¬ IsSquare (-1 : ZMod p))
-  have h2 : (2 : ZMod p) = 0 := by
-    have := congrArg Fp2.re h
-    rwa [Fp2.re_ofNat] at this
-  exact ⟨1, by linear_combination -h2⟩
+/-- `2 ≠ 0` in `𝔽_{p²}` (`Refine.Curve.fp2_two_ne_zero`). -/
+theorem two_ne_zero : (2 : Fp2 p) ≠ 0 := fp2_two_ne_zero
 
 /-- Montgomery curves with `A² ≠ 4` are elliptic. -/
 theorem montgomery_isElliptic {A : Fp2 p} (hA : A ^ 2 ≠ 4) :

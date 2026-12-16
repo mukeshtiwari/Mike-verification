@@ -10,14 +10,17 @@ MikeVerification/
   Math/      -- Params, Z[ω], the maximal order O₀, 𝔽_{p²}, Appendix F ideals (Ideal),
                 Weierstrass/Montgomery curves and x-only doubling (Curves),
                 the Costello–Hisil 4-isogeny formulas (Isogeny4) and their composition
-                on abscissae (IsogenyChain), the six Montgomery coefficients of a curve
+                on abscissae (IsogenyChain), translations, rescalings and 2-isogenies as
+                group homomorphisms (Isogeny2), the 4-isogeny as a homomorphism with kernel
+                ⟨K⟩ (Isogeny4Hom), the six Montgomery coefficients of a curve
                 (Normalise),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
                 an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
-                (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4)
+                (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4),
+                the CTR_DRBG that seeds the reference test vectors (DRBG)
   Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, IsogenyChain,
                 Normalise, Theta, ThetaIsogeny, Invariants, Protocol), the concrete parameter
                 sets (Primes)
@@ -26,6 +29,15 @@ MikeVerification/
 
 Dependencies flow downward only: `Trusted → Math → Spec → Impl → Refine`, and `Test`
 depends on `Impl`. No file declares an axiom.
+
+`COVERAGE.md` maps each algorithm, lemma and theorem of the paper to its Lean statement and
+says whether it is proved, assumed or tested.
+
+Conventions for hypotheses: `Math` works over an arbitrary field, or over `Math.Params`, which
+bundles `p`, `e`, `f` with the facts used about them. Theorems about the executable code in
+`Refine` take `{p : ℕ} [Fact p.Prime] [Fact (¬ IsSquare (-1 : ZMod p))]` (an instance of
+`Params` provides both), except `Refine.Fp2`, which relates `Impl.Fp2` to `Math.Fp2` and so is
+stated over `Params`.
 
 ## What is proved, assumed and tested
 
@@ -61,6 +73,16 @@ depends on `Impl`. No file declares an axiom.
   parameter sets). The order predicate on abscissae used there is exactly the order of a point
   in Mathlib's group (`ord_iff`), so every kernel of the chain satisfies the hypotheses of
   `fourIsogeny_correct` (`fourIsogeny_correct_of_ord`).
+- `Math.Isogeny2`, `Math.Isogeny4Hom` and `Refine.XOnly`: one 4-isogeny step is a group
+  homomorphism with kernel `⟨K⟩`. `Math.Isogeny2` proves that translations `(x, y) ↦ (x − r, y)`,
+  rescalings `(x, y) ↦ (s²x, s³y)` and the 2-isogeny with kernel `{0, (0, 0)}` are additive
+  maps between curves `y² = x³ + a x² + b x`. Each proof works directly from Mathlib's
+  chord-and-tangent law: three nonzero points sum to zero exactly when they lie on a line, and
+  the map sends lines to lines. `Math.Isogeny4Hom.iso4` composes five such maps into a
+  homomorphism `E_A → E_{4t⁴−2}`. Its kernel is exactly `⟨K⟩` (`ker_iso4`), and off the kernel
+  its `x`-coordinate is `φ(x)` (`iso4_some`). `Refine.XOnly.fourIsogeny_hom` (and
+  `fourIsogeny_hom_of_ord` for every step of the chain of KeyGen) shows that the executable
+  `x`-only evaluation computes this homomorphism on abscissae.
 - `Math.Normalise` and `Refine.Normalise`: `normalise` is `NormaliseMontgomery` (Remark 4.1).
   The Montgomery coefficients `c` of the curves with the `j`-invariant of `E_A` are exactly the
   six values computed from a point of order 4 (`jMont_eq_iff`), so `normalise` returns the
@@ -106,18 +128,22 @@ depends on `Impl`. No file declares an axiom.
 
 **Assumed** (as fields of the hypothesis structure `Refine.Protocol.MikeModel`, not as axioms):
 
-- commutativity of the module action, with gluing (Theorem 4.1), for honest keys. The set of
-  honest keys is fixed (`ValidSk`), not a field of the model, so the model cannot be satisfied
-  vacuously: it has to produce both codomains and an isomorphism for every pair of keys that
-  KeyGen can output;
+- two run-time conditions on the public key of an honest secret key: it is not in `𝔽_p`
+  (`notFp`), and the torsion-basis search succeeds on its curve (`basis`). Everything else
+  SharedSecret checks is proved to pass for honest keys (`sharedCodomain_isSome`: decoding,
+  the canonical-key check, the shape of the gluing output);
+- commutativity of the module action, with gluing (Theorem 4.1): the codomains computed by
+  honest parties are isomorphic. The set of honest keys is fixed (`ValidSk`), not a field of
+  the model, so the model cannot be satisfied vacuously;
 - the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2–H.3 and the theta transformation
   formula): `[i]`-adapted null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index
   permutation, signs and a scalar;
 - nonvanishing of the `[i]`-even adapted coordinates of honestly computed null points;
 - Lemma H.5(2), the quadrics `F₁, …, F₆`, for honestly computed null points.
 
-The generic theorems also take `[Fact pr.p.Prime]` and `4 ≤ e`. Both are proved for the six
-concrete parameter sets (`Refine.Primes`).
+The generic theorems also take `[Fact pr.p.Prime]`, `[Fact (¬ IsSquare (-1 : ZMod p))]`,
+`4 ≤ e`, `e` even, and `setup pr = some S`. All but the last are proved for the six concrete
+parameter sets (`Refine.Primes`); that `setup` succeeds is checked by the known-answer tests.
 
 See `Trusted/Axioms.lean`.
 
@@ -127,22 +153,24 @@ See `Trusted/Axioms.lean`.
   implementation's test vectors;
 - SHA3-256 against the FIPS 202 vectors;
 - differentially against mike_rs (see below);
-- Lemma H.5, the adapted-coordinate hypotheses, `J₁ = 3I₀` and `J_MIKE(X_AB) = J_MIKE(X_BA)`
-  on a FastMIKE-I vector.
+- for all six parameter sets, on the codomains of the test vectors: the hypotheses `notFp` and
+  `basis` on both public keys, Lemma H.5, the adapted-coordinate hypotheses, `J₁ = 3I₀` and
+  `J_MIKE(X_AB) = J_MIKE(X_BA)` (`Test/Invariants.lean`);
+- the CTR_DRBG: AES-256 against FIPS 197 C.3, and the seeds of the reference test vectors
+  reproduce all twelve secret keys.
 
 **Not covered:**
 
 - that the chain of 4-isogenies of KeyGen computes `E_{M,0}/⟨[4]K⟩`. Each step is proved to
-  map points to points, to kill its kernel and to commute with doubling, and the chain is
-  proved to be well defined, but a step is not proved to be a group homomorphism, so its
-  codomain is not identified with the quotient;
+  be a group homomorphism with kernel `⟨K_i⟩`, and the chain is proved to be well defined on
+  abscissae, but the chain is not lifted to points, so the kernel of the composite is not
+  identified with `⟨[4]K⟩`;
 - that `P`, `Q` generate all of `E[2ⁿ]` (they generate a subgroup `≅ (ℤ/2ⁿ)²`; equality needs
   `#E[2ⁿ] = 4ⁿ`, which Mathlib does not have);
 - what the theta 2-isogeny, gluing and doubling formulas compute geometrically. They are
   exercised by the KATs, and `Refine.ThetaIsogeny` proves their algebraic consistency, but the
   quadrics of Lemma H.5(2) at a codomain are not a formal consequence of the formulas (they
-  fail on random inputs), so `weilQuadrics` stays a hypothesis;
-- the DRBG that maps seeds to secret keys is not ported.
+  fail on random inputs), so `weilQuadrics` stays a hypothesis.
 
 ## Differential testing against mike_rs
 
@@ -184,4 +212,13 @@ checks that the key is normalised.
 lake build
 ```
 
-A full build from scratch evaluates all KATs and takes about a minute.
+A full build from scratch evaluates all KATs and takes a few minutes.
+
+## Continuous integration
+
+`.github/workflows/lean_action_ci.yml` runs two jobs on every push and pull request:
+
+- `build`: `lake build`, which also runs every `#guard`;
+- `difftest`: builds `mike_diff` and the mike_rs driver, then runs `scripts/difftest.py` for
+  FastMIKE and RigorousMIKE (3 key pairs per parameter set by default, configurable when the
+  workflow is started by hand).

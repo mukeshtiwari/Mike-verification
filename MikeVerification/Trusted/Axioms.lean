@@ -9,12 +9,17 @@ here enter as *explicit hypotheses*, bundled in the structure
 `Refine.Protocol.mike_correct` and `Refine.Protocol.mike_hashed_correct`. A `MikeModel` for
 parameters `pr` and setup `S` consists of:
 
-* `commute`: for honest secret keys, both parties' codomain computations succeed and produce
-  isomorphic abelian fourfolds. "Honest" is not a parameter of the model: it is the predicate
-  `Refine.Protocol.ValidSk` (`x ≡ 3 mod 8`, `x < 2^e`), proved to be the image of the sampling
-  map `skOfBytes`. So the hypotheses cannot be satisfied vacuously, and `mike_correct_bytes`
-  has no validity hypothesis left. This is the commutativity of the module action (Theorem 2.3,
-  Appendix B) together with Kani's lemma and the gluing of Theorem 4.1 (Algorithms 5–10).
+* `notFp` and `basis`: the public key of an honest secret key is not in `𝔽_p`, and the
+  torsion-basis search of SharedSecret succeeds on its curve. These are the only two ways the
+  implementation can still reject an honest key: decoding, the canonical-key check and the
+  shape of the gluing output are proved (`Refine.Protocol.sharedCodomain_isSome`). "Honest" is
+  not a parameter of the model: it is the predicate `Refine.Protocol.ValidSk`
+  (`x ≡ 3 mod 8`, `x < 2^e`), proved to be the image of the sampling map `skOfBytes`. So the
+  hypotheses cannot be satisfied vacuously, and `mike_correct_bytes` has no validity
+  hypothesis left.
+* `commute`: the codomains computed by honest parties are isomorphic abelian fourfolds. This
+  is the commutativity of the module action (Theorem 2.3, Appendix B) together with Kani's
+  lemma and the gluing of Theorem 4.1 (Algorithms 5–10).
 * `thetaChange`: the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2, H.3 and the theta
   transformation formula [Dar25b, Thm 6.2.10], [Rob23, App. B.1]). In the `[i]`-adapted
   coordinates of Corollary G.3 (`Math.Invariants.adapted`), the theta null points of isomorphic
@@ -32,8 +37,9 @@ parameters `pr` and setup `S` consists of:
   is stable under the Hadamard transform. It is not a formal consequence of the isogeny
   formulas: the quadrics fail at the codomain computed from random inputs.
 
-`Test/Invariants.lean` evaluates `nonvanishing` and `weilQuadrics`, and the consequence
-`J_MIKE(X_AB) = J_MIKE(X_BA)` of `commute` and `thetaChange`, on a known-answer vector.
+`Test/Invariants.lean` evaluates `notFp`, `basis`, `nonvanishing` and `weilQuadrics`, and the
+consequence `J_MIKE(X_AB) = J_MIKE(X_BA)` of `commute` and `thetaChange`, on the known-answer
+vectors of all six parameter sets.
 
 Proved since the first version, and no longer in the "tested only" list:
 
@@ -44,6 +50,10 @@ Proved since the first version, and no longer in the "tested only" list:
 * the Costello–Hisil 4-isogeny formulas (`Math.Isogeny4`, `Refine.XOnly.fourIsogeny_correct`):
   one step maps the kernel to the point at infinity and every other point of `E_A` to a point
   of the codomain curve `E_{A'}`;
+* that one 4-isogeny step is a group homomorphism with kernel `⟨K⟩` (`Math.Isogeny2`,
+  `Math.Isogeny4Hom`, `Refine.XOnly.fourIsogeny_hom`): it is built from translations, two
+  2-isogenies with kernel `{0, (0, 0)}` and a rescaling, each proved additive from the
+  chord-and-tangent law, and the executable `x`-only evaluation computes it on abscissae;
 * that the 4-isogeny chain of KeyGen is well defined (`Math.IsogenyChain`,
   `Refine.IsogenyChain.publicKey_spec`): a step commutes with doubling on abscissae, the
   strategy-based chain computes the reference chain, and so every step is applied to a kernel
@@ -54,8 +64,9 @@ Proved since the first version, and no longer in the "tested only" list:
 
 Still outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
 
-* that a 4-isogeny step is a group homomorphism, and hence that the codomain of the chain of
-  `e/2` steps is `E_{M,0}/⟨[4]K⟩`;
+* that the composite of the `e/2` steps of KeyGen has kernel `⟨[4]K⟩`, i.e. that its codomain
+  is `E_{M,0}/⟨[4]K⟩` (each step is a homomorphism with the right kernel; the chain is tracked
+  on abscissae only, and lifting it to points is not done);
 * that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
 * the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
   (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:

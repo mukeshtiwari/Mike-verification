@@ -257,33 +257,36 @@ end
 section
 variable {x y : ℕ}
 
-theorem mike_correct_fastI {S} (M : MikeModel fastI S) (hx : ValidSk fastI x) (hy : ValidSk fastI y) :
+theorem mike_correct_fastI {S} (M : MikeModel fastI S) (hS : setup fastI = some S)
+    (hx : ValidSk fastI x) (hy : ValidSk fastI y) :
     sharedSecret fastI x (keyGen fastI S y).1 = sharedSecret fastI y (keyGen fastI S x).1 ∧
       (sharedSecret fastI x (keyGen fastI S y).1).isSome :=
-  mike_correct M (by decide) hx hy
-theorem mike_correct_fastIII {S} (M : MikeModel fastIII S) (hx : ValidSk fastIII x) (hy : ValidSk fastIII y) :
+  mike_correct M hS (by decide) (by decide) hx hy
+theorem mike_correct_fastIII {S} (M : MikeModel fastIII S) (hS : setup fastIII = some S)
+    (hx : ValidSk fastIII x) (hy : ValidSk fastIII y) :
     sharedSecret fastIII x (keyGen fastIII S y).1 = sharedSecret fastIII y (keyGen fastIII S x).1 ∧
       (sharedSecret fastIII x (keyGen fastIII S y).1).isSome :=
-  mike_correct M (by decide) hx hy
-theorem mike_correct_fastV {S} (M : MikeModel fastV S) (hx : ValidSk fastV x) (hy : ValidSk fastV y) :
+  mike_correct M hS (by decide) (by decide) hx hy
+theorem mike_correct_fastV {S} (M : MikeModel fastV S) (hS : setup fastV = some S)
+    (hx : ValidSk fastV x) (hy : ValidSk fastV y) :
     sharedSecret fastV x (keyGen fastV S y).1 = sharedSecret fastV y (keyGen fastV S x).1 ∧
       (sharedSecret fastV x (keyGen fastV S y).1).isSome :=
-  mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousI {S} (M : MikeModel rigorousI S) (hx : ValidSk rigorousI x)
-    (hy : ValidSk rigorousI y) :
+  mike_correct M hS (by decide) (by decide) hx hy
+theorem mike_correct_rigorousI {S} (M : MikeModel rigorousI S) (hS : setup rigorousI = some S)
+    (hx : ValidSk rigorousI x) (hy : ValidSk rigorousI y) :
     sharedSecret rigorousI x (keyGen rigorousI S y).1 = sharedSecret rigorousI y (keyGen rigorousI S x).1 ∧
       (sharedSecret rigorousI x (keyGen rigorousI S y).1).isSome :=
-  mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousIII {S} (M : MikeModel rigorousIII S) (hx : ValidSk rigorousIII x)
-    (hy : ValidSk rigorousIII y) :
+  mike_correct M hS (by decide) (by decide) hx hy
+theorem mike_correct_rigorousIII {S} (M : MikeModel rigorousIII S) (hS : setup rigorousIII = some S)
+    (hx : ValidSk rigorousIII x) (hy : ValidSk rigorousIII y) :
     sharedSecret rigorousIII x (keyGen rigorousIII S y).1 = sharedSecret rigorousIII y (keyGen rigorousIII S x).1 ∧
       (sharedSecret rigorousIII x (keyGen rigorousIII S y).1).isSome :=
-  mike_correct M (by decide) hx hy
-theorem mike_correct_rigorousV {S} (M : MikeModel rigorousV S) (hx : ValidSk rigorousV x)
-    (hy : ValidSk rigorousV y) :
+  mike_correct M hS (by decide) (by decide) hx hy
+theorem mike_correct_rigorousV {S} (M : MikeModel rigorousV S) (hS : setup rigorousV = some S)
+    (hx : ValidSk rigorousV x) (hy : ValidSk rigorousV y) :
     sharedSecret rigorousV x (keyGen rigorousV S y).1 = sharedSecret rigorousV y (keyGen rigorousV S x).1 ∧
       (sharedSecret rigorousV x (keyGen rigorousV S y).1).isSome :=
-  mike_correct M (by decide) hx hy
+  mike_correct M hS (by decide) (by decide) hx hy
 
 end
 

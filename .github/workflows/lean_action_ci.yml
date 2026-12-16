@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      pairs:
+        description: "Honest key pairs per level for the differential test"
+        default: "3"
 
 jobs:
   build:
@@ -11,4 +15,37 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      # Builds the library, including the known-answer tests and the numerical checks of the
+      # model hypotheses (`Test/`): a failing `#guard` fails the build.
       - uses: leanprover/lean-action@v1
+
+  difftest:
+    # Differential test of the Lean implementation against the Rust reference implementation
+    # mike_rs, at the commit pinned in scripts/setup_mike_rs.sh (see README).
+    runs-on: ubuntu-latest
+    env:
+      PAIRS: ${{ github.event.inputs.pairs || '3' }}
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          build-args: mike_diff
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            scripts/mike_diff_rs -> target
+            scripts/mike_diff_rs -> target-rig
+      - name: Fetch and build mike_rs
+        run: sh scripts/setup_mike_rs.sh
+      - name: FastMIKE
+        run: >
+          python3 scripts/difftest.py --lean .lake/build/bin/mike_diff
+          --rust scripts/mike_diff_rs/target/release/mike_diff_rs --pairs "$PAIRS"
+      - name: RigorousMIKE
+        run: >
+          python3 scripts/difftest.py --rigorous --lean .lake/build/bin/mike_diff
+          --rust scripts/mike_diff_rs/target-rig/release/mike_diff_rs --pairs "$PAIRS"

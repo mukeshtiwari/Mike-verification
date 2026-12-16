@@ -1,12 +1,18 @@
 import MikeVerification.Impl.Mike
+import MikeVerification.Test.KAT
 import MikeVerification.Refine.Invariants
 import MikeVerification.Math.ThetaChange
 
 /-!
 # Numerical checks of the hypotheses behind `Refine.Protocol.mike_correct`
 
-On the FastMIKE-I known-answer vector, for the codomain theta structures computed by both
-parties, we check by evaluation:
+On the known-answer vectors of all six parameter sets (`Test/KAT.lean`), we check by
+evaluation, for each party's public key:
+
+* `MikeModel.notFp`: the public key is not in `𝔽_p`;
+* `MikeModel.basis`: the torsion-basis search succeeds on its curve;
+
+and for the codomain theta structures computed by both parties:
 
 * Lemma H.5 (`NullRel`): the `[i]`-symmetry (proved in general, `sharedCodomain_isSym`) and
   the quadrics `F₁, …, F₆` (the hypothesis `MikeModel.weilQuadrics`) hold at the computed
@@ -57,23 +63,29 @@ def sameJ {p : ℕ} (TA TB : Struct4 (ZMod p)) : Bool :=
   let l := IMIKE (nullFn TB) 0 * (IMIKE (nullFn TA) 0)⁻¹
   (List.zip (List.range 5) (List.zip (jVec TA) (jVec TB))).all fun (k, a, b) => l ^ (k + 1) * a == b
 
-def skA : String := "93618fe99a8f9420497b246f735b27a019078a9d3ca6b2a001aec0b900"
-def pkA : String :=
-  "4ede652ebcb53e5e68ae9feb567c182b202513a02cbed83494fa835a0b758965df7f4f2fb4231b2099a2bc2787171e05fa828f8d07190db56e3b694bfa1d90b5c8e98a1208be7739b15e8f6fb446bf26"
-def skB : String := "437288916b4987cf94111f1585c656989e09241f57a3fe50476ff1c107"
-def pkB : String :=
-  "b0fe4bd0ddef813387052ef05068eeecef5494927f8af029bce218d1fe33c3de1267a16099f3241ca1959017af134d7efeb1719d816e2c91b61ced0b9869a2f9e3ae10c16da2d669640fe82bec679826"
+/-- The two run-time conditions of `MikeModel` on a public key: not in `𝔽_p` (`notFp`), and
+the torsion-basis search succeeds on its curve (`basis`). -/
+def checkPk (pr : Prm) (pk : String) : Bool :=
+  let A := decodePk pr (ofHex pk)
+  !A.isFp && ((Curve.montgomery A).torsionBasis (pr.e + 2)).isSome
 
 def codomain (pr : Prm) (sk pk : String) : Option (Struct4 (ZMod pr.p)) :=
   sharedCodomain pr (decodeSk (ofHex sk)) (decodePk pr (ofHex pk))
 
-/-- Both parties' codomains satisfy the checks and have the same `J_MIKE`. -/
-def checkPair (pr : Prm) (skA pkA skB pkB : String) : Bool :=
-  match codomain pr skA pkB, codomain pr skB pkA with
+/-- Both public keys satisfy `checkPk`, both parties' codomains satisfy the checks and they
+have the same `J_MIKE`. -/
+def checkPair (pr : Prm) (v : Test.Vector') : Bool :=
+  checkPk pr v.pkA && checkPk pr v.pkB &&
+  match codomain pr v.skA v.pkB, codomain pr v.skB v.pkA with
   | some TA, some TB => checkCodomain TA && checkCodomain TB && sameJ TA TB
   | _, _ => false
 
-#guard checkPair fastI skA pkA skB pkB
+#guard checkPair fastI Test.vFastI
+#guard checkPair fastIII Test.vFastIII
+#guard checkPair fastV Test.vFastV
+#guard checkPair rigorousI Test.vRigorousI
+#guard checkPair rigorousIII Test.vRigorousIII
+#guard checkPair rigorousV Test.vRigorousV
 
 /-! ### `S_MIKE` -/
 

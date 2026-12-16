@@ -2,6 +2,7 @@ import MikeVerification.Impl.Mike
 import MikeVerification.Refine.Invariants
 import MikeVerification.Spec.Protocol
 import MikeVerification.Math.ThetaChange
+import MikeVerification.Refine.Normalise
 
 /-!
 # Refinement: correctness of the executable MIKE
@@ -15,11 +16,17 @@ The executable protocol `Impl.Mike.{keyGen, sharedSecret}` is an instance of the
   (Lemma H.5(1));
 * the proved `Math.Invariants.thm42_of_thetaChange` (Lemma H.1 and Proposition H.2): the
   invariants transform by `S_MIKE` under any change of `[i]`-adapted theta structure;
+* the proved `sharedCodomain_isSome`: an honest public key decodes to itself
+  (`decodePk?_encodePk`), passes the canonical-key check (`Refine.Normalise.canonical_check`)
+  and the gluing returns the two chain-kernel images, so SharedSecret produces a codomain as
+  soon as the two run-time conditions `notFp` and `basis` below hold;
 * the hypotheses bundled in `MikeModel` — results of the paper that are **not** proved here
   and are passed explicitly instead of being postulated as axioms (see `Trusted/Axioms.lean`):
-  - `commute`: for honest secret keys (`ValidSk`: `x ≡ 3 mod 8`, `x < 2^e`), both parties'
-    codomains exist and are isomorphic (module-action commutativity, Theorem 2.3 / §4.2, and
-    Theorem 4.1 for the gluing);
+  - `notFp`, `basis`: the public key of an honest secret key (`ValidSk`: `x ≡ 3 mod 8`,
+    `x < 2^e`) is not in `𝔽_p`, and the torsion-basis search succeeds on its curve (the two
+    conditions under which the implementation may still reject an honest key);
+  - `commute`: the codomains computed by honest parties are isomorphic (module-action
+    commutativity, Theorem 2.3 / §4.2, and Theorem 4.1 for the gluing);
   - `thetaChange`: Lemmas H.2–H.3 with the theta transformation formula: the `[i]`-adapted
     null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index permutation, signs and a
     scalar;
@@ -30,8 +37,11 @@ The executable protocol `Impl.Mike.{keyGen, sharedSecret}` is an instance of the
 The set of honest keys is **not** a parameter of the model: it is the concrete predicate
 `ValidSk`, which is exactly the image of the sampling map `skOfBytes` (`skOfBytes_valid`,
 `validSk_iff`). So a `MikeModel` cannot be inhabited vacuously by declaring every key
-invalid: `commute` has to produce codomains and an `Iso` between them for every pair of keys
-that KeyGen can output (`mike_correct_bytes`).
+invalid: `notFp`, `basis` and `commute` constrain every pair of keys that KeyGen can output
+(`mike_correct_bytes`).
+
+`mike_correct` is stated for the data returned by `setup` and for even `e` (all six parameter
+sets), which is what `canonical_check` needs.
 
 Primality of `p` is a type-class argument here; for the six concrete parameter sets it is proved
 in `Refine/Primes.lean`.
@@ -135,6 +145,71 @@ variable {pr} in
 theorem validSk_iff (he : 3 ≤ pr.e) (x : ℕ) : ValidSk pr x ↔ ∃ b, skOfBytes pr b = x :=
   ⟨fun hx => ⟨_, skOfBytes_encodeSk hx⟩, fun ⟨b, hb⟩ => hb ▸ skOfBytes_valid he b⟩
 
+/-! ### Honest public keys are accepted -/
+
+section Accept
+variable {pr} {S}
+
+theorem size_natToBytes (n len : ℕ) : (natToBytes n len).size = len := by
+  simp [natToBytes, ByteArray.size]
+
+theorem p_lt_encLen : pr.p < 256 ^ pr.encLen := by
+  have h1 : pr.p < 2 ^ (pr.p.log2 + 1) := Nat.lt_log2_self
+  have h2 : 2 ^ (pr.p.log2 + 1) ≤ 256 ^ pr.encLen := by
+    rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
+    exact Nat.pow_le_pow_right (by norm_num) (by unfold Prm.encLen; omega)
+  omega
+
+/-- **Public keys decode to what was encoded.** -/
+theorem decodePk?_encodePk [NeZero pr.p] (A : Fp2 pr.p) : decodePk? pr (encodePk pr A) = some A := by
+  have hre : A.re.val < pr.p := ZMod.val_lt _
+  have him : A.im.val < pr.p := ZMod.val_lt _
+  have hL := p_lt_encLen (pr := pr)
+  have e0 : (encodePk pr A).extract 0 pr.encLen = natToBytes A.re.val pr.encLen :=
+    ByteArray.extract_append_eq_left (size_natToBytes _ _).symm
+  have e1 : (encodePk pr A).extract pr.encLen (2 * pr.encLen) = natToBytes A.im.val pr.encLen :=
+    ByteArray.extract_append_eq_right (size_natToBytes _ _).symm
+      (by rw [size_natToBytes, size_natToBytes]; ring)
+  have hsz : (encodePk pr A).size = 2 * pr.encLen := by
+    rw [encodePk, ByteArray.size_append, size_natToBytes, size_natToBytes]; ring
+  rw [decodePk?, e0, e1, bytesToNat_natToBytes, bytesToNat_natToBytes,
+    Nat.mod_eq_of_lt (lt_trans hre hL), Nat.mod_eq_of_lt (lt_trans him hL)]
+  simp [hsz, hre, him]
+
+/-- The gluing returns one image per chain-kernel point. -/
+theorem gluingIsogeny_length (E : Curve (Fp2 pr.p)) (sch diag : Pt (Fp2 pr.p) × Pt (Fp2 pr.p))
+    (glue chain : List (Pt (Fp2 pr.p) × Pt (Fp2 pr.p))) :
+    (Gluing.gluingIsogeny E sch diag glue chain).2.length = chain.length := by
+  simp [Gluing.gluingIsogeny, Gluing.dimFourGluing, Gluing.diagonalIsogeny, Gluing.scholtenIsogeny]
+
+
+/-- `kernelData` succeeds exactly when the torsion-basis search does, and its chain kernel has
+two points. -/
+theorem kernelData_of_torsionBasis {E : Curve (Fp2 pr.p)} {x : ℕ} {P Q : Pt (Fp2 pr.p)}
+    (h : E.torsionBasis (pr.e + 2) = some (P, Q)) :
+    ∃ kd, kernelData pr E x = some kd ∧ kd.chain.length = 2 :=
+  ⟨_, by simp [kernelData, h]; rfl, rfl⟩
+
+/-- **Honest public keys are accepted.** If `setup` succeeded, `e` is even and the public key
+`A` of an honest secret key is not in `𝔽_p` and the torsion-basis search succeeds on `E_A`,
+then `sharedCodomain` returns a codomain: the canonical-key check passes (`canonical_check`) and
+the gluing returns the two chain-kernel images. -/
+theorem sharedCodomain_isSome [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
+    (hS : setup pr = some S) (he : pr.e % 2 = 0) (he3 : 3 ≤ pr.e) {x y : ℕ} (hy : ValidSk pr y)
+    (hFp : (publicKey pr S y).isFp = false)
+    (hB : ((Curve.montgomery (publicKey pr S y)).torsionBasis (pr.e + 2)).isSome) :
+    (sharedCodomain pr x (publicKey pr S y)).isSome := by
+  obtain ⟨⟨P, Q⟩, hPQ⟩ := Option.isSome_iff_exists.mp hB
+  obtain ⟨kd, hk, hlen⟩ := kernelData_of_torsionBasis (x := x) hPQ
+  have hodd : Odd y := Nat.odd_iff.mpr (by have := hy.1; omega)
+  have hcan := Refine.Normalise.canonical_check hS he he3 hodd hk
+  obtain ⟨T3, T4, hT⟩ : ∃ T3 T4, (Gluing.gluingIsogeny (Curve.montgomery (publicKey pr S y))
+      kd.sch kd.diag kd.glue kd.chain).2 = [T3, T4] :=
+    List.length_eq_two.mp (by rw [gluingIsogeny_length, hlen])
+  simp [sharedCodomain, hFp, hk, hcan, hT]
+
+end Accept
+
 /-- The mathematical facts the correctness of MIKE rests on, as hypotheses.
 
 There is deliberately no field for "which keys are honest": the hypotheses quantify over the
@@ -143,10 +218,19 @@ exhibit, for every pair of honest keys, two *computed* codomains related by it. 
 structure MikeModel [Fact pr.p.Prime] where
   /-- Isomorphism of the abelian fourfolds underlying two theta structures. -/
   Iso : Struct4 (ZMod pr.p) → Struct4 (ZMod pr.p) → Prop
-  /-- Commutativity of the module action: honest parties obtain isomorphic codomains. -/
-  commute : ∀ x y, ValidSk pr x → ValidSk pr y → ∃ X Y,
-    (decodePk? pr (keyGen pr S y).1).bind (sharedCodomain pr x) = some X ∧
-    (decodePk? pr (keyGen pr S x).1).bind (sharedCodomain pr y) = some Y ∧ Iso X Y
+  /-- Genericity (Algorithm 2, line 2 and Remark F.1): the public key of an honest secret key
+  is not in `𝔽_p`. -/
+  notFp : ∀ x, ValidSk pr x → (publicKey pr S x).isFp = false
+  /-- The torsion-basis search of SharedSecret (a bounded search for a point of full even order,
+  `Impl.Curve.torsionBasis`) succeeds on the curve of an honest public key. -/
+  basis : ∀ x, ValidSk pr x →
+    ((Curve.montgomery (publicKey pr S x)).torsionBasis (pr.e + 2)).isSome
+  /-- Commutativity of the module action: the codomains computed by honest parties are
+  isomorphic (Theorem 2.3 / §4.2, and Theorem 4.1 for the gluing). That they *are* computed is
+  proved (`sharedCodomain_isSome`) from `notFp` and `basis`. -/
+  commute : ∀ x y X Y, ValidSk pr x → ValidSk pr y →
+    sharedCodomain pr x (publicKey pr S y) = some X →
+    sharedCodomain pr y (publicKey pr S x) = some Y → Iso X Y
   /-- Lemmas H.2, H.3 and the theta transformation formula ([Dar25b, Thm 6.2.10], [Rob23,
   App. B.1]): the `[i]`-adapted theta null points `b = adapted (nullFn X)`,
   `b' = adapted (nullFn Y)` of isomorphic fourfolds with `𝔽_p`-rational `[i]`-adapted theta
@@ -158,12 +242,10 @@ structure MikeModel [Fact pr.p.Prime] where
   /-- Genericity: the ten `[i]`-even adapted coordinates of an honestly computed null point
   are nonzero (so that the invariants are defined, `I₀ ≠ 0`, and Proposition H.2 applies). -/
   nonvanishing : ∀ x y X, ValidSk pr x → ValidSk pr y →
-    (decodePk? pr (keyGen pr S y).1).bind (sharedCodomain pr x) = some X →
-    ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
+    sharedCodomain pr x (publicKey pr S y) = some X → ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
   /-- Lemma H.5(2) for honestly computed codomains. -/
   weilQuadrics : ∀ x y X, ValidSk pr x → ValidSk pr y →
-    (decodePk? pr (keyGen pr S y).1).bind (sharedCodomain pr x) = some X →
-    WeilQuadrics (nullFn X)
+    sharedCodomain pr x (publicKey pr S y) = some X → WeilQuadrics (nullFn X)
 
 variable {pr S}
 
@@ -193,27 +275,42 @@ theorem MikeModel.thm42 [Fact pr.p.Prime] (M : MikeModel pr S) {X Y : Struct4 (Z
   obtain ⟨σ, hσ, hI⟩ := thm42_of_thetaChange hX hY hnz ⟨u, rfl⟩ hinj hε l h
   exact ⟨σ, hσ, l⁻¹ ^ 2, by rw [Units.val_pow_eq_pow_val]; exact hI⟩
 
+/-- An honest party decodes the other party's public key to that party's `publicKey`. -/
+theorem decodePk?_keyGen [Fact pr.p.Prime] (y : ℕ) :
+    decodePk? pr (keyGen pr S y).1 = some (publicKey pr S y) :=
+  have : NeZero pr.p := ⟨(Fact.out : pr.p.Prime).ne_zero⟩
+  decodePk?_encodePk _
+
 /-- **Correctness of MIKE** (the executable `SharedSecret`, Algorithm 2): two honest parties
-obtain the same, non-`⊥`, shared secret. -/
-theorem mike_correct [Fact pr.p.Prime] (M : MikeModel pr S) (he : 4 ≤ pr.e) {x y : ℕ}
-    (hx : ValidSk pr x) (hy : ValidSk pr y) :
+obtain the same, non-`⊥`, shared secret, for the data returned by `setup` and even `e`. -/
+theorem mike_correct [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
+    (M : MikeModel pr S) (hS : setup pr = some S) (he : 4 ≤ pr.e) (he2 : pr.e % 2 = 0)
+    {x y : ℕ} (hx : ValidSk pr x) (hy : ValidSk pr y) :
     sharedSecret pr x (keyGen pr S y).1 = sharedSecret pr y (keyGen pr S x).1 ∧
       (sharedSecret pr x (keyGen pr S y).1).isSome := by
+  have hobj : ∀ a b, (nike pr S).sharedObj a ((nike pr S).keyGen b) =
+      sharedCodomain pr a (publicKey pr S b) := fun a b => by
+    show (decodePk? pr (keyGen pr S b).1).bind (sharedCodomain pr a) = _
+    rw [decodePk?_keyGen]; rfl
   -- facts about every computed codomain
   let Good : Struct4 (ZMod pr.p) → Prop := fun X =>
     NullRel (nullFn X) ∧ ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
   have good : ∀ a b X, ValidSk pr a → ValidSk pr b →
-      (decodePk? pr (keyGen pr S b).1).bind (sharedCodomain pr a) = some X → Good X :=
-    fun a b X ha hb h => by
-      obtain ⟨_, -, h'⟩ := Option.bind_eq_some_iff.mp h
-      exact ⟨⟨isSym_sym (sharedCodomain_isSym he h'), M.weilQuadrics a b X ha hb h⟩,
+      sharedCodomain pr a (publicKey pr S b) = some X → Good X :=
+    fun a b X ha hb h =>
+      ⟨⟨isSym_sym (sharedCodomain_isSym he h), M.weilQuadrics a b X ha hb h⟩,
         M.nonvanishing a b X ha hb h⟩
+  have hsome : ∀ a b, ValidSk pr b → ∃ X, sharedCodomain pr a (publicKey pr S b) = some X :=
+    fun a b hb => Option.isSome_iff_exists.mp
+      (sharedCodomain_isSome hS he2 (by omega) hb (M.notFp b hb) (M.basis b hb))
   let Iso' : Struct4 (ZMod pr.p) → Struct4 (ZMod pr.p) → Prop := fun X Y =>
     M.Iso X Y ∧ Good X ∧ Good Y
   have H : (nike pr S).Hyp Iso' (ValidSk pr) :=
     { commute := fun a b ha hb => by
-        obtain ⟨X, Y, hX, hY, hXY⟩ := M.commute a b ha hb
-        exact ⟨X, Y, hX, hY, hXY, good a b X ha hb hX, good b a Y hb ha hY⟩
+        obtain ⟨X, hX⟩ := hsome a b hb
+        obtain ⟨Y, hY⟩ := hsome b a ha
+        exact ⟨X, Y, (hobj a b).trans hX, (hobj b a).trans hY, M.commute a b X Y ha hb hX hY,
+          good a b X ha hb hX, good b a Y hb ha hY⟩
       key_iso := fun X Y ⟨hXY, ⟨hX, hXnz⟩, ⟨hY, _⟩⟩ => by
         obtain ⟨σ, hσ, u, hI⟩ := M.thm42 hXY hX.toSym hY.toSym hXnz
         show hashInvariants pr (absoluteInvariants X) = hashInvariants pr (absoluteInvariants Y)
@@ -224,19 +321,21 @@ theorem mike_correct [Fact pr.p.Prime] (M : MikeModel pr S) (he : 4 ≤ pr.e) {x
 /-- **Correctness of MIKE on sampled keys**: for *any* two byte strings fed to the secret-key
 sampling map of Algorithm 1, the two parties obtain the same, non-`⊥`, shared secret. No
 validity hypothesis is left. -/
-theorem mike_correct_bytes [Fact pr.p.Prime] (M : MikeModel pr S) (he : 4 ≤ pr.e)
+theorem mike_correct_bytes [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
+    (M : MikeModel pr S) (hS : setup pr = some S) (he : 4 ≤ pr.e) (he2 : pr.e % 2 = 0)
     (a b : ByteArray) :
     sharedSecret pr (skOfBytes pr a) (keyGen pr S (skOfBytes pr b)).1 =
         sharedSecret pr (skOfBytes pr b) (keyGen pr S (skOfBytes pr a)).1 ∧
       (sharedSecret pr (skOfBytes pr a) (keyGen pr S (skOfBytes pr b)).1).isSome :=
-  mike_correct M he (skOfBytes_valid (by omega) a) (skOfBytes_valid (by omega) b)
+  mike_correct M hS he he2 (skOfBytes_valid (by omega) a) (skOfBytes_valid (by omega) b)
 
 /-- **Correctness of the hashed NIKE** `MIKE.SharedKey` (§4.4), for any KDF. -/
-theorem mike_hashed_correct [Fact pr.p.Prime] (M : MikeModel pr S) (he : 4 ≤ pr.e)
+theorem mike_hashed_correct [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
+    (M : MikeModel pr S) (hS : setup pr = some S) (he : 4 ≤ pr.e) (he2 : pr.e % 2 = 0)
     {ID Out : Type*} [LinearOrder ID] (KDF : ID → ID → ByteArray → ByteArray → ByteArray → Out)
     {x y : ℕ} (hx : ValidSk pr x) (hy : ValidSk pr y) (idA idB : ID) :
     Spec.hashedKey (sharedSecret pr) KDF idB (keyGen pr S y).1 idA (keyGen pr S x).1 x =
       Spec.hashedKey (sharedSecret pr) KDF idA (keyGen pr S x).1 idB (keyGen pr S y).1 y :=
-  Spec.hashedKey_symm _ _ (mike_correct M he hx hy).1
+  Spec.hashedKey_symm _ _ (mike_correct M hS he he2 hx hy).1
 
 end MikeVerification.Refine.Protocol

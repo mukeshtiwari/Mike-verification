@@ -98,18 +98,65 @@ def check (u : Fin 4 → Fin 16) : Bool :=
     (decide (imgs (induced (linOf u)) ∈ smikeList.map (fun σ : Equiv.Perm (Fin 10) => imgs σ)) &&
       (List.finRange 10).all fun k => decide (linOf u (ilab k) ∉ oddList))
 
+/-- `check u` holds as soon as `linOf u` sends one `[i]`-odd index outside `oddList`. -/
+theorem check_of_not_mem {u : Fin 4 → Fin 16} {j : Fin 16} (hj : j ∈ oddList)
+    (h : linOf u j ∉ oddList) : check u = true := by
+  have : oddList.all (fun j => decide (linOf u j ∈ oddList)) = false := by
+    rw [Bool.eq_false_iff, ne_eq, List.all_eq_true, not_forall]
+    exact ⟨j, by simpa using ⟨hj, h⟩⟩
+  simp [check, this]
+
+theorem xor16_zero (a : Fin 16) : xor16 a 0 = a := Fin.ext (by simp [xor16])
+
+theorem zero_xor16 (a : Fin 16) : xor16 0 a = a := Fin.ext (by simp [xor16])
+
+theorem linOf_five (a b c d : Fin 16) : linOf ![a, b, c, d] 5 = xor16 a c := by
+  simp [linOf, xor16_zero]
+
+theorem linOf_seven (a b c d : Fin 16) : linOf ![a, b, c, d] 7 = xor16 (xor16 a b) c := by
+  simp [linOf, xor16_zero]
+
+theorem linOf_ten (a b c d : Fin 16) : linOf ![a, b, c, d] 10 = xor16 b d := by
+  simp [linOf, zero_xor16]
+
+theorem linOf_eleven (a b c d : Fin 16) : linOf ![a, b, c, d] 11 = xor16 (xor16 a b) d := by
+  simp [linOf, zero_xor16]
+
+theorem linOf_thirteen (a b c d : Fin 16) : linOf ![a, b, c, d] 13 = xor16 a (xor16 c d) := by
+  simp [linOf, xor16_zero]
+
+theorem linOf_fourteen (a b c d : Fin 16) : linOf ![a, b, c, d] 14 = xor16 b (xor16 c d) := by
+  simp [linOf, zero_xor16]
+
 set_option maxRecDepth 100000 in
-/-- The exhaustive computation over all `16⁴` matrices. -/
-theorem check_all : ((List.finRange 16).all fun a => (List.finRange 16).all fun b =>
-    (List.finRange 16).all fun c => (List.finRange 16).all fun d => check ![a, b, c, d]) = true := by
+/-- The exhaustive computation over all `16⁴` matrices, pruned: each `[i]`-odd index is tested
+as soon as the columns it involves are chosen (`check_of_not_mem`), so the full test runs on
+the `144` matrices that preserve the `[i]`-odd indices instead of all `65536`. -/
+theorem check_all : (List.finRange 16).all fun a => (List.finRange 16).all fun c =>
+    !decide (xor16 a c ∈ oddList) || (List.finRange 16).all fun b =>
+      !decide (xor16 (xor16 a b) c ∈ oddList) || (List.finRange 16).all fun d =>
+        !decide (xor16 b d ∈ oddList) || !decide (xor16 (xor16 a b) d ∈ oddList) ||
+          !decide (xor16 a (xor16 c d) ∈ oddList) || !decide (xor16 b (xor16 c d) ∈ oddList) ||
+          check ![a, b, c, d] := by
   decide +kernel
 
 theorem check_true (u : Fin 4 → Fin 16) : check u = true := by
-  have h := check_all
-  simp only [List.all_eq_true, List.mem_finRange, true_implies] at h
   have hu : u = ![u 0, u 1, u 2, u 3] := by
     funext b; fin_cases b <;> rfl
-  rw [hu]; exact h _ _ _ _
+  rw [hu]
+  have h := check_all
+  simp only [List.all_eq_true, List.mem_finRange, true_implies, Bool.or_eq_true,
+    Bool.not_eq_true', decide_eq_false_iff_not] at h
+  rcases h (u 0) (u 2) with h5 | h
+  · exact check_of_not_mem (j := 5) (by decide) (by rwa [linOf_five])
+  rcases h (u 1) with h7 | h
+  · exact check_of_not_mem (j := 7) (by decide) (by rwa [linOf_seven])
+  rcases h (u 3) with (((h10 | h11) | h13) | h14) | h
+  · exact check_of_not_mem (j := 10) (by decide) (by rwa [linOf_ten])
+  · exact check_of_not_mem (j := 11) (by decide) (by rwa [linOf_eleven])
+  · exact check_of_not_mem (j := 13) (by decide) (by rwa [linOf_thirteen])
+  · exact check_of_not_mem (j := 14) (by decide) (by rwa [linOf_fourteen])
+  exact h
 
 theorem imgs_injective : Function.Injective imgs := by
   intro σ τ h

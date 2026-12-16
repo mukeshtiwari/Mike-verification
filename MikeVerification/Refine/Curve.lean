@@ -118,4 +118,18 @@ theorem ofPoint_dblIter (k : ℕ) (P : (toW E).toAffine.Point) :
   | succ k ih =>
     rw [Impl.Curve.dblIter, ← ofPoint_dbl, ← ih, smul_smul, ← pow_succ]
 
+section Fp2
+variable {p : ℕ} [Fact p.Prime] [Fact (¬ IsSquare (-1 : ZMod p))]
+
+/-- `2 ≠ 0` in `𝔽_{p²}`: `-1` is a square in characteristic two. -/
+theorem fp2_two_ne_zero : (2 : Impl.Fp2 p) ≠ 0 := by
+  intro h
+  apply (Fact.out : ¬ IsSquare (-1 : ZMod p))
+  have h2 : (2 : ZMod p) = 0 := by
+    have := congrArg Impl.Fp2.re h
+    rwa [Impl.Fp2.re_ofNat] at this
+  exact ⟨1, by linear_combination -h2⟩
+
+end Fp2
+
 end MikeVerification.Refine.Curve
