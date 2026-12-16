@@ -4,6 +4,7 @@ import MikeVerification.Math.Primality
 import MikeVerification.Refine.Protocol
 import MikeVerification.Refine.Torsion
 import MikeVerification.Refine.IsogenyChain
+import MikeVerification.Refine.Normalise
 
 /-!
 # The concrete MIKE parameter sets
@@ -20,7 +21,9 @@ For each of the six parameter sets of `Impl.Mike` this file proves
   results of `Refine.Torsion` apply with no hypothesis on the parameters (`setup_basis_fastI`,
   …: the basis `(P₀, Q₀)` returned by `setup` has order `2^{e+2}`);
 * that the 4-isogeny chain of KeyGen is well defined for every valid secret key
-  (`keyGen_chain_fastI`, …, from `Refine.IsogenyChain.publicKey_spec`).
+  (`keyGen_chain_fastI`, …, from `Refine.IsogenyChain.publicKey_spec`), that the public key
+  is the normalised Montgomery coefficient of its codomain (`publicKey_normalised_fastI`, …),
+  and that it passes the canonical-key check of SharedSecret (`canonical_check_fastI`, …).
 -/
 
 namespace MikeVerification.Refine.Primes
@@ -144,7 +147,7 @@ end
 /-! ### The 4-isogeny chain of KeyGen for the concrete parameter sets -/
 
 section
-open Refine.IsogenyChain
+open Refine.IsogenyChain Refine.Normalise
 
 theorem validSk_odd {pr : Impl.Mike.Prm} {x : ℕ} (hx : ValidSk pr x) : Odd x :=
   Nat.odd_iff.mpr (by have := hx.1; omega)
@@ -171,6 +174,81 @@ theorem keyGen_chain_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousII
 theorem keyGen_chain_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) {x : ℕ}
     (hx : ValidSk rigorousV x) : KeyGenChain rigorousV S x :=
   publicKey_spec h (by decide) (by decide) (validSk_odd hx)
+
+/-- For FastMIKE-I, the public key of a valid secret key is the normalised Montgomery
+coefficient of the codomain of the chain (`Refine.Normalise.IsNormalised`): it determines the
+`j`-invariant of that curve up to conjugation, and nothing else. The same statement holds for
+the other parameter sets. -/
+theorem publicKey_normalised_fastI {S : Setup fastI.p} (h : setup fastI = some S) {x : ℕ}
+    (hx : ValidSk fastI x) :
+    IsNormalised (Math.Isogeny4.chain (fastI.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey fastI S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_normalised_fastIII {S : Setup fastIII.p} (h : setup fastIII = some S) {x : ℕ}
+    (hx : ValidSk fastIII x) :
+    IsNormalised (Math.Isogeny4.chain (fastIII.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey fastIII S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_normalised_fastV {S : Setup fastV.p} (h : setup fastV = some S) {x : ℕ}
+    (hx : ValidSk fastV x) :
+    IsNormalised (Math.Isogeny4.chain (fastV.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey fastV S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_normalised_rigorousI {S : Setup rigorousI.p} (h : setup rigorousI = some S) {x : ℕ}
+    (hx : ValidSk rigorousI x) :
+    IsNormalised (Math.Isogeny4.chain (rigorousI.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey rigorousI S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_normalised_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousIII = some S) {x : ℕ}
+    (hx : ValidSk rigorousIII x) :
+    IsNormalised (Math.Isogeny4.chain (rigorousIII.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey rigorousIII S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_normalised_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) {x : ℕ}
+    (hx : ValidSk rigorousV x) :
+    IsNormalised (Math.Isogeny4.chain (rigorousV.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey rigorousV S x) :=
+  publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+
+/-- For FastMIKE-I, the public key of a valid secret key passes the canonical-key check of
+`sharedCodomain`, for any party `y` on whose input `kernelData` succeeds. The same statement
+holds for the other parameter sets. -/
+theorem canonical_check_fastI {S : Setup fastI.p} (h : setup fastI = some S) {x y : ℕ}
+    (hx : ValidSk fastI x) {kd : KernelData fastI.p}
+    (hk : kernelData fastI (Impl.Curve.montgomery (publicKey fastI S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey fastI S x)).dbl kd.sch.1).x, 1) =
+      publicKey fastI S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
+theorem canonical_check_fastIII {S : Setup fastIII.p} (h : setup fastIII = some S) {x y : ℕ}
+    (hx : ValidSk fastIII x) {kd : KernelData fastIII.p}
+    (hk : kernelData fastIII (Impl.Curve.montgomery (publicKey fastIII S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey fastIII S x)).dbl kd.sch.1).x, 1) =
+      publicKey fastIII S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
+theorem canonical_check_fastV {S : Setup fastV.p} (h : setup fastV = some S) {x y : ℕ}
+    (hx : ValidSk fastV x) {kd : KernelData fastV.p}
+    (hk : kernelData fastV (Impl.Curve.montgomery (publicKey fastV S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey fastV S x)).dbl kd.sch.1).x, 1) =
+      publicKey fastV S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
+theorem canonical_check_rigorousI {S : Setup rigorousI.p} (h : setup rigorousI = some S) {x y : ℕ}
+    (hx : ValidSk rigorousI x) {kd : KernelData rigorousI.p}
+    (hk : kernelData rigorousI (Impl.Curve.montgomery (publicKey rigorousI S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey rigorousI S x)).dbl kd.sch.1).x, 1) =
+      publicKey rigorousI S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
+theorem canonical_check_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousIII = some S) {x y : ℕ}
+    (hx : ValidSk rigorousIII x) {kd : KernelData rigorousIII.p}
+    (hk : kernelData rigorousIII (Impl.Curve.montgomery (publicKey rigorousIII S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey rigorousIII S x)).dbl kd.sch.1).x, 1) =
+      publicKey rigorousIII S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
+theorem canonical_check_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) {x y : ℕ}
+    (hx : ValidSk rigorousV x) {kd : KernelData rigorousV.p}
+    (hk : kernelData rigorousV (Impl.Curve.montgomery (publicKey rigorousV S x)) y = some kd) :
+    normalise (((Impl.Curve.montgomery (publicKey rigorousV S x)).dbl kd.sch.1).x, 1) =
+      publicKey rigorousV S x :=
+  canonical_check h (by decide) (by decide) (validSk_odd hx) hk
 
 end
 

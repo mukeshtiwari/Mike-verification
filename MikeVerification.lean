@@ -9,6 +9,7 @@ import MikeVerification.Math.Ideal
 import MikeVerification.Math.Curves
 import MikeVerification.Math.Isogeny4
 import MikeVerification.Math.IsogenyChain
+import MikeVerification.Math.Normalise
 import MikeVerification.Math.Invariants
 import MikeVerification.Math.ThetaChange
 import MikeVerification.Math.Primality
@@ -27,6 +28,7 @@ import MikeVerification.Refine.Curve
 import MikeVerification.Refine.XOnly
 import MikeVerification.Refine.Torsion
 import MikeVerification.Refine.IsogenyChain
+import MikeVerification.Refine.Normalise
 import MikeVerification.Refine.Theta
 import MikeVerification.Refine.Invariants
 import MikeVerification.Refine.ThetaIsogeny

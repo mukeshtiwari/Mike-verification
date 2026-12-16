@@ -11,8 +11,8 @@ verbatim to the `x`-only arithmetic of `Impl.XOnly` (and to points of the quadra
 
 * `dbl A x` is the abscissa of `[2](x, y)` on `E_A` (`addX_eq_dbl`).
 * `Ord A n x`: `x` is the abscissa of a point of exact order `2ⁿ` whose multiple of order 2 is
-  not `(0, 0)`, expressed with `dbl`. `ord_of_addOrderOf` derives it from the order of a point
-  of Mathlib's group `E_A(F)`.
+  not `(0, 0)`, expressed with `dbl`. For the abscissa of a point `P` of Mathlib's group
+  `E_A(F)` this says exactly that `P` has order `2ⁿ` and `[2ⁿ⁻¹]P ≠ (0, 0)` (`ord_iff`).
 * `phi_dbl` (**the 4-isogeny commutes with doubling**): `φ(x([2]P)) = x([2]φ(P))`, a rational
   function identity that holds as soon as `A` and the kernel abscissa `t` satisfy `Rel A t`.
 * `ord_phi` (**the order drops by 4**): if `x` has order `2^(n+3)` and `[2^(n+1)]x = t`, then
@@ -388,6 +388,87 @@ theorem ord_of_addOrderOf (h2 : (2 : F) ≠ 0) {A : F} :
     · rw [two_nsmul, Point.add_some hnot, Point.some.injEq] at e
       rw [← addX_eq_dbl h2 h.1 hy, e.1]
       exact hord
+
+/-- The double of a point with `y ≠ 0`, with its abscissa in terms of `dbl`. -/
+theorem two_nsmul_some (h2 : (2 : F) ≠ 0) {A x y : F} (h : (Mont A).toAffine.Nonsingular x y)
+    (hy : y ≠ 0) : ∃ y' h', (2 : ℕ) • Point.some x y h = Point.some (dbl A x) y' h' := by
+  have hnot : ¬(x = x ∧ y = (Mont A).toAffine.negY x y) := by
+    rintro ⟨-, h'⟩
+    simp only [Affine.negY, W_a₁, W_a₃, zero_mul, sub_zero] at h'
+    have : 2 * y = 0 := by linear_combination h'
+    exact hy ((mul_eq_zero.mp this).resolve_left h2)
+  obtain ⟨x2, y2, h2', e2, hx2⟩ : ∃ x2 y2 h2', (2 : ℕ) • Point.some x y h = Point.some x2 y2 h2' ∧
+      x2 = dbl A x :=
+    ⟨_, _, _, by rw [two_nsmul, Point.add_some hnot], addX_eq_dbl h2 h.1 hy⟩
+  subst hx2
+  exact ⟨y2, h2', e2⟩
+
+/-- **Abscissae of order `2^(n+1)` belong to points of order `2^(n+1)`**: the converse of
+`ord_of_addOrderOf`. -/
+theorem addOrderOf_of_ord (h2 : (2 : F) ≠ 0) {A : F} :
+    ∀ (n : ℕ) {x y : F} (h : (Mont A).toAffine.Nonsingular x y), Ord A (n + 1) x →
+      addOrderOf (Point.some x y h) = 2 ^ (n + 1) ∧
+        ∀ y' h', (2 ^ n) • Point.some x y h ≠ Point.some 0 y' h'
+  | 0, x, y, h, ⟨hx, hq⟩ => by
+    have eq := (W_equation _ _ _ _).mp h.1
+    have hy : y = 0 := pow_eq_zero_iff (two_ne_zero) |>.mp (by rw [eq]; linear_combination x * hq)
+    subst hy
+    refine ⟨?_, fun y' h' he => ?_⟩
+    · have h0 : (2 : ℕ) • Point.some x 0 h = 0 := by
+        rw [two_nsmul]; exact Point.add_of_Y_eq rfl (by simp [Affine.negY])
+      rw [zero_add, pow_one]
+      exact addOrderOf_eq_prime h0 (by simp)
+    · rw [pow_zero, one_smul, Point.some.injEq] at he
+      exact hx he.1
+  | n + 1, x, y, h, ⟨hq, hd⟩ => by
+    have eq := (W_equation _ _ _ _).mp h.1
+    have hy : y ≠ 0 := by
+      rintro rfl
+      exact hq (by linear_combination -eq)
+    obtain ⟨y2, h2', e2⟩ := two_nsmul_some h2 h hy
+    obtain ⟨ho, hne⟩ := addOrderOf_of_ord h2 n h2' hd
+    rw [← e2] at ho hne
+    have hsplit : ∀ k : ℕ, (2 ^ (k + 1)) • Point.some x y h =
+        (2 ^ k) • (2 : ℕ) • Point.some x y h := fun k => by rw [← mul_smul, ← pow_succ]
+    refine ⟨addOrderOf_eq_prime_pow ?_ ?_, fun y' h' => ?_⟩
+    · rw [hsplit]
+      intro h0
+      have hdvd := addOrderOf_dvd_of_nsmul_eq_zero h0
+      rw [ho] at hdvd
+      have := Nat.le_of_dvd (by positivity) hdvd
+      have : 2 ^ n < 2 ^ (n + 1) := Nat.pow_lt_pow_right (by norm_num) (by omega)
+      omega
+    · rw [hsplit, ← ho]
+      exact addOrderOf_nsmul_eq_zero _
+    · rw [hsplit]
+      exact hne y' h'
+
+/-- `Ord` is the order of a point: `x(P)` has order `2^(n+1)` in the sense of `Ord` iff `P` has
+exact order `2^(n+1)` in Mathlib's group and `[2ⁿ]P` is not `(0, 0)`. -/
+theorem ord_iff (h2 : (2 : F) ≠ 0) {A x y : F} (h : (Mont A).toAffine.Nonsingular x y) (n : ℕ) :
+    Ord A (n + 1) x ↔ addOrderOf (Point.some x y h) = 2 ^ (n + 1) ∧
+      ∀ y' h', (2 ^ n) • Point.some x y h ≠ Point.some 0 y' h' := by
+  refine ⟨addOrderOf_of_ord h2 n h, fun ⟨ho, hne⟩ => ?_⟩
+  obtain ⟨x', y', h', e, hord⟩ := ord_of_addOrderOf h2 n _ ho hne
+  rw [Point.some.injEq] at e
+  rw [e.1]; exact hord
+
+/-- A point whose abscissa has order 4 doubles to a point `(α, 0)` with `α ≠ 0`: the hypothesis
+of `rel_of_order_four` and of `Refine.XOnly.fourIsogeny_correct`. -/
+theorem Ord.two_nsmul_eq (h2 : (2 : F) ≠ 0) {A t y4 : F} (ht : Ord A 2 t)
+    (hK : (Mont A).toAffine.Nonsingular t y4) :
+    ∃ α hα, α ≠ 0 ∧ (2 : ℕ) • Point.some t y4 hK = Point.some α 0 hα := by
+  have eq := (W_equation _ _ _ _).mp hK.1
+  have hy : y4 ≠ 0 := by
+    rintro rfl
+    exact ht.1 (by linear_combination -eq)
+  obtain ⟨y2, h2', e2⟩ := two_nsmul_some h2 hK hy
+  have hα : Ord A 1 (dbl A t) := ht.2
+  have eq2 := (W_equation _ _ _ _).mp h2'.1
+  have hy2 : y2 = 0 :=
+    pow_eq_zero_iff (two_ne_zero) |>.mp (by rw [eq2]; linear_combination dbl A t * hα.2)
+  subst hy2
+  exact ⟨_, h2', hα.1, e2⟩
 
 end Point
 

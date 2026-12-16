@@ -47,12 +47,15 @@ Proved since the first version, and no longer in the "tested only" list:
 * that the 4-isogeny chain of KeyGen is well defined (`Math.IsogenyChain`,
   `Refine.IsogenyChain.publicKey_spec`): a step commutes with doubling on abscissae, the
   strategy-based chain computes the reference chain, and so every step is applied to a kernel
-  of exact order 4 whose double is not `(0, 0)`, the precondition of the formulas.
+  of exact order 4 whose double is not `(0, 0)`, the precondition of the formulas;
+* `normalise` (`Math.Normalise`, `Refine.Normalise`): it returns the largest Montgomery
+  coefficient of a curve with the `j`-invariant of the codomain of the chain, or its conjugate;
+  honest public keys pass the canonical-key check of `sharedCodomain`.
 
 Still outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
 
 * that a 4-isogeny step is a group homomorphism, and hence that the codomain of the chain of
-  `e/2` steps is `E_{M,0}/⟨[4]K⟩`; what `normalise` does to its coefficient;
+  `e/2` steps is `E_{M,0}/⟨[4]K⟩`;
 * that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
 * the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
   (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:

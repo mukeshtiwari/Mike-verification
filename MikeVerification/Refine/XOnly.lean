@@ -2,6 +2,7 @@ import MikeVerification.Impl.XOnly
 import MikeVerification.Refine.Curve
 import MikeVerification.Math.Fp2
 import MikeVerification.Math.Isogeny4
+import MikeVerification.Math.IsogenyChain
 open WeierstrassCurve WeierstrassCurve.Affine
 
 /-!
@@ -26,6 +27,10 @@ what they compute, for a kernel generator `K` of order 4 with `[2]K ≠ (0, 0)` 
 * every point of `⟨K⟩` is sent to the point at infinity `(X' : 0)`;
 * every point outside `⟨K⟩` is sent to the abscissa of a nonzero point of Mathlib's group
   `E_{A'}(𝔽_{p²})`.
+
+`fourIsogeny_correct_of_ord` states the same with the hypothesis on `K` replaced by
+`Math.Isogeny4.Ord A 2 t` on its abscissa, which is what `Refine.IsogenyChain` establishes for
+every kernel of the chain of KeyGen.
 -/
 
 namespace MikeVerification.Refine.XOnly
@@ -218,5 +223,25 @@ theorem fourIsogeny_correct {A t y4 α : Impl.Fp2 P.p}
       have heq := Isogeny4.phi_equation (i := Impl.Fp2.i) (y4 := y4) (y := y)
         (by rw [sq]; exact Impl.Fp2.i_mul_i) hrel h2 ht ht2 hK.1 hy4 hxy.1 hd
       exact ⟨.some _ _ (equation_iff_nonsingular.mp heq), by simp, hZ', hX'⟩
+
+/-- `fourIsogeny_correct` for a kernel generator given by its abscissa: if `t` has order 4 in the
+sense of `Math.Isogeny4.Ord` (every kernel of the chain of KeyGen does, by
+`Math.Isogeny4.Ord.chain`), then any point `K = (t, y₄)` of `E_A(𝔽_{p²})` satisfies the
+hypotheses of `fourIsogeny_correct`. -/
+theorem fourIsogeny_correct_of_ord {A t y4 : Impl.Fp2 P.p}
+    {hK : (toW (Impl.Curve.montgomery A)).toAffine.Nonsingular t y4} (ht : Isogeny4.Ord A 2 t)
+    {X4 Z4 : Impl.Fp2 P.p} (hZ4 : Z4 ≠ 0) (hX4 : X4 = t * Z4) :
+    (XOnly.fourIsogenyCodomain (X4, Z4)).1.2 ≠ 0 ∧
+    4 * (XOnly.fourIsogenyCodomain (X4, Z4)).1.1 =
+      (Isogeny4.coeff t + 2) * (XOnly.fourIsogenyCodomain (X4, Z4)).1.2 ∧
+    (toW (Impl.Curve.montgomery (Isogeny4.coeff t))).IsElliptic ∧
+    (∀ (m : ℕ) (R : XOnly.KPt P.p), IsRep (m • Point.some t y4 hK) R →
+      (XOnly.fourIsogenyEval (XOnly.fourIsogenyCodomain (X4, Z4)).2 R).2 = 0) ∧
+    (∀ (Q : (toW (Impl.Curve.montgomery A)).toAffine.Point) (R : XOnly.KPt P.p), IsRep Q R →
+      Q ∉ AddSubgroup.zmultiples (Point.some t y4 hK) →
+      ∃ Q' : (toW (Impl.Curve.montgomery (Isogeny4.coeff t))).toAffine.Point, Q' ≠ 0 ∧
+        IsRep Q' (XOnly.fourIsogenyEval (XOnly.fourIsogenyCodomain (X4, Z4)).2 R)) := by
+  obtain ⟨α, hα, hα0, h2K⟩ := ht.two_nsmul_eq (A := A) two_ne_zero' hK
+  exact fourIsogeny_correct hα0 h2K hZ4 hX4
 
 end MikeVerification.Refine.XOnly

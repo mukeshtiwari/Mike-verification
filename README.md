@@ -10,15 +10,17 @@ MikeVerification/
   Math/      -- Params, Z[ω], the maximal order O₀, 𝔽_{p²}, Appendix F ideals (Ideal),
                 Weierstrass/Montgomery curves and x-only doubling (Curves),
                 the Costello–Hisil 4-isogeny formulas (Isogeny4) and their composition
-                on abscissae (IsogenyChain),
+                on abscissae (IsogenyChain), the six Montgomery coefficients of a curve
+                (Normalise),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
                 an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
                 (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4)
-  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, IsogenyChain, Theta,
-                ThetaIsogeny, Invariants, Protocol), the concrete parameter sets (Primes)
+  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, IsogenyChain,
+                Normalise, Theta, ThetaIsogeny, Invariants, Protocol), the concrete parameter
+                sets (Primes)
   Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
 ```
 
@@ -56,7 +58,17 @@ depends on `Impl`. No file declares an axiom.
   KeyGen applies each of its `e/2` four-isogenies to a kernel of exact order 4 whose double is
   not `(0, 0)`, never sends an intermediate point to infinity, and outputs `normalise` of a
   point of order 4 on an elliptic curve (`publicKey_spec`; `keyGen_chain_fastI`, … for the six
-  parameter sets).
+  parameter sets). The order predicate on abscissae used there is exactly the order of a point
+  in Mathlib's group (`ord_iff`), so every kernel of the chain satisfies the hypotheses of
+  `fourIsogeny_correct` (`fourIsogeny_correct_of_ord`).
+- `Math.Normalise` and `Refine.Normalise`: `normalise` is `NormaliseMontgomery` (Remark 4.1).
+  The Montgomery coefficients `c` of the curves with the `j`-invariant of `E_A` are exactly the
+  six values computed from a point of order 4 (`jMont_eq_iff`), so `normalise` returns the
+  largest `c` with `c² ≠ 4` such that `E_c` has the `j`-invariant of `E_A` or its Frobenius
+  conjugate (`normalise_spec`). It depends on nothing but that `j`-invariant up to conjugation
+  (`normalise_eq_of_jMont`). Hence the public key is the normalised Montgomery coefficient of
+  the codomain of the chain (`publicKey_normalised`), and an honest public key passes the
+  canonical-key check of SharedSecret whenever `kernelData` succeeds on it (`canonical_check`).
 - `Refine.ThetaIsogeny`: algebraic consistency of the theta formulas. Lemma H.5 is self-dual
   (the Hadamard transform maps the quadrics `F₁, …, F₆` to combinations of themselves on
   `[i]`-symmetric points), so a codomain null point satisfies it as soon as the dual null
@@ -123,7 +135,7 @@ See `Trusted/Axioms.lean`.
 - that the chain of 4-isogenies of KeyGen computes `E_{M,0}/⟨[4]K⟩`. Each step is proved to
   map points to points, to kill its kernel and to commute with doubling, and the chain is
   proved to be well defined, but a step is not proved to be a group homomorphism, so its
-  codomain is not identified with the quotient. `normalise` is not specified either;
+  codomain is not identified with the quotient;
 - that `P`, `Q` generate all of `E[2ⁿ]` (they generate a subgroup `≅ (ℤ/2ⁿ)²`; equality needs
   `#E[2ⁿ] = 4ⁿ`, which Mathlib does not have);
 - what the theta 2-isogeny, gluing and doubling formulas compute geometrically. They are
