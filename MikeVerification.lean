@@ -9,6 +9,7 @@ import MikeVerification.Math.Ideal
 import MikeVerification.Math.Curves
 import MikeVerification.Math.Invariants
 import MikeVerification.Math.ThetaChange
+import MikeVerification.Math.Primality
 import MikeVerification.Spec.Protocol
 import MikeVerification.Impl.Basic
 import MikeVerification.Impl.Fp2
@@ -25,6 +26,7 @@ import MikeVerification.Refine.XOnly
 import MikeVerification.Refine.Theta
 import MikeVerification.Refine.Invariants
 import MikeVerification.Refine.Protocol
+import MikeVerification.Refine.Primes
 import MikeVerification.Test.KAT
 import MikeVerification.Test.Sanity
 import MikeVerification.Test.Invariants

@@ -10,11 +10,13 @@ MikeVerification/
   Math/      -- Params, Z[ω], the maximal order O₀, 𝔽_{p²}, Appendix F ideals (Ideal),
                 Weierstrass/Montgomery curves and x-only doubling (Curves),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
-                Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange)
+                Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
+                an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
                 (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4)
-  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Theta, Invariants, Protocol)
+  Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Theta, Invariants, Protocol),
+                the concrete parameter sets (Primes)
   Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
 ```
 
@@ -49,6 +51,12 @@ depends on `Impl`. No file declares an axiom.
   of Theorem 4.2.
 - `Spec.Protocol` and `Refine.Protocol`: `mike_correct` and `mike_hashed_correct`, i.e.
   correctness of the executable `SharedSecret` and of `MIKE.SharedKey`.
+- `Math.Primality` and `Refine.Primes`: the six primes `p = c · 2^f − 1` are prime. The
+  proof is an `N + 1` test in `(ℤ/N)[i]`: Frobenius on `(ℤ/q)[i]` for the least prime factor
+  `q`. Each certificate is a small `t` with `α = (t + i)^(p−1)` and the factorisation of `c`.
+  The kernel checks it with `decide +kernel` in about a second, with no `native_decide`.
+  `Refine.Primes` also builds `Math.Params` for each set and states `mike_correct_fastI`, …,
+  which need no primality hypothesis.
 
 **Assumed** (as fields of the hypothesis structure `Refine.Protocol.MikeModel`, not as axioms):
 
@@ -56,9 +64,11 @@ depends on `Impl`. No file declares an axiom.
 - the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2–H.3 and the theta transformation
   formula): `[i]`-adapted null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index
   permutation, signs and a scalar;
-- nonvanishing of the `[i]`-even adapted coordinates of computed null points;
-- Lemma H.5(2), the quadrics `F₁, …, F₆`;
-- primality of `p` (passed as `[Fact pr.p.Prime]`) and `4 ≤ e`.
+- nonvanishing of the `[i]`-even adapted coordinates of honestly computed null points;
+- Lemma H.5(2), the quadrics `F₁, …, F₆`, for honestly computed null points.
+
+The generic theorems also take `[Fact pr.p.Prime]` and `4 ≤ e`. Both are proved for the six
+concrete parameter sets (`Refine.Primes`).
 
 See `Trusted/Axioms.lean`.
 

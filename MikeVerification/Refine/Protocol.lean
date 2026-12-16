@@ -22,8 +22,12 @@ The executable protocol `Impl.Mike.{keyGen, sharedSecret}` is an instance of the
   - `thetaChange`: Lemmas H.2–H.3 with the theta transformation formula: the `[i]`-adapted
     null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index permutation, signs and a
     scalar;
-  - `nonvanishing`: the `[i]`-even adapted coordinates of computed null points are nonzero;
-  - `weilQuadrics`: Lemma H.5(2) for the computed null points.
+  - `nonvanishing`: the `[i]`-even adapted coordinates of honestly computed null points are
+    nonzero;
+  - `weilQuadrics`: Lemma H.5(2) for honestly computed null points.
+
+Primality of `p` is a type-class argument here; for the six concrete parameter sets it is proved
+in `Refine/Primes.lean`.
 
 `mike_hashed_correct` lifts this to `MIKE.SharedKey` of §4.4.
 -/
@@ -62,12 +66,15 @@ structure MikeModel [Fact pr.p.Prime] where
   thetaChange : ∀ X Y, Iso X Y → ∃ (u : Fin 4 → Fin 16) (ε : Fin 16 → ZMod pr.p)
     (l : (ZMod pr.p)ˣ), Function.Injective (linOf u) ∧ (∀ i, ε i = 1 ∨ ε i = -1) ∧
     ∀ i, adapted (nullFn X) (linOf u i) = l * ε i * adapted (nullFn Y) i
-  /-- Genericity: the ten `[i]`-even adapted coordinates of a computed null point are nonzero
-  (so that the invariants are defined, `I₀ ≠ 0`, and Proposition H.2 applies). -/
-  nonvanishing : ∀ x pk X, sharedCodomain pr x pk = some X →
+  /-- Genericity: the ten `[i]`-even adapted coordinates of an honestly computed null point
+  are nonzero (so that the invariants are defined, `I₀ ≠ 0`, and Proposition H.2 applies). -/
+  nonvanishing : ∀ x y X, valid x → valid y →
+    (decodePk? pr (keyGen pr S y).1).bind (sharedCodomain pr x) = some X →
     ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
-  /-- Lemma H.5(2) for the computed codomains. -/
-  weilQuadrics : ∀ x pk X, sharedCodomain pr x pk = some X → WeilQuadrics (nullFn X)
+  /-- Lemma H.5(2) for honestly computed codomains. -/
+  weilQuadrics : ∀ x y X, valid x → valid y →
+    (decodePk? pr (keyGen pr S y).1).bind (sharedCodomain pr x) = some X →
+    WeilQuadrics (nullFn X)
 
 variable {pr S}
 
@@ -106,16 +113,18 @@ theorem mike_correct [Fact pr.p.Prime] (M : MikeModel pr S) (he : 4 ≤ pr.e) {x
   -- facts about every computed codomain
   let Good : Struct4 (ZMod pr.p) → Prop := fun X =>
     NullRel (nullFn X) ∧ ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
-  have good : ∀ x pk X, sharedCodomain pr x pk = some X → Good X := fun x pk X h =>
-    ⟨⟨isSym_sym (sharedCodomain_isSym he h), M.weilQuadrics x pk X h⟩, M.nonvanishing x pk X h⟩
+  have good : ∀ a b X, M.valid a → M.valid b →
+      (decodePk? pr (keyGen pr S b).1).bind (sharedCodomain pr a) = some X → Good X :=
+    fun a b X ha hb h => by
+      obtain ⟨_, -, h'⟩ := Option.bind_eq_some_iff.mp h
+      exact ⟨⟨isSym_sym (sharedCodomain_isSym he h'), M.weilQuadrics a b X ha hb h⟩,
+        M.nonvanishing a b X ha hb h⟩
   let Iso' : Struct4 (ZMod pr.p) → Struct4 (ZMod pr.p) → Prop := fun X Y =>
     M.Iso X Y ∧ Good X ∧ Good Y
   have H : (nike pr S).Hyp Iso' M.valid :=
     { commute := fun a b ha hb => by
         obtain ⟨X, Y, hX, hY, hXY⟩ := M.commute a b ha hb
-        obtain ⟨_, -, hX'⟩ := Option.bind_eq_some_iff.mp hX
-        obtain ⟨_, -, hY'⟩ := Option.bind_eq_some_iff.mp hY
-        exact ⟨X, Y, hX, hY, hXY, good _ _ _ hX', good _ _ _ hY'⟩
+        exact ⟨X, Y, hX, hY, hXY, good a b X ha hb hX, good b a Y hb ha hY⟩
       key_iso := fun X Y ⟨hXY, ⟨hX, hXnz⟩, ⟨hY, _⟩⟩ => by
         obtain ⟨σ, hσ, u, hI⟩ := M.thm42 hXY hX.toSym hY.toSym hXnz
         show hashInvariants pr (absoluteInvariants X) = hashInvariants pr (absoluteInvariants Y)

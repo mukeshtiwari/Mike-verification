@@ -20,10 +20,10 @@ parameters `pr` and setup `S` consists of:
   The rest of Theorem 4.2 — Lemma H.1 and Proposition H.2 (the `GL₄(𝔽₂)` computation that the
   paper does in SageMath) — is proved in `Math/Invariants.lean` and `Math/ThetaChange.lean`
   (`thm42_of_thetaChange`).
-* `nonvanishing`: the ten `[i]`-even adapted coordinates of a computed null point are nonzero
-  (genericity; `I₀ ≠ 0` is a special case).
-* `weilQuadrics`: Lemma H.5(2): the quadrics `F₁, …, F₆` of Eq. (23) vanish at the computed
-  theta null points. (Lemma H.5(1), the `[i]`-symmetry, is proved for the implementation:
+* `nonvanishing`: the ten `[i]`-even adapted coordinates of an honestly computed null point
+  are nonzero (genericity; `I₀ ≠ 0` is a special case).
+* `weilQuadrics`: Lemma H.5(2): the quadrics `F₁, …, F₆` of Eq. (23) vanish at honestly
+  computed theta null points. (Lemma H.5(1), the `[i]`-symmetry, is proved for the implementation:
   `Refine.Protocol.sharedCodomain_isSym`.)
 
 `Test/Invariants.lean` evaluates `nonvanishing` and `weilQuadrics`, and the consequence
@@ -36,8 +36,15 @@ Also outside the proved part, and checked only by the known-answer tests (`Test/
 * the torsion-basis and normalisation choices of `mike_py` (`Impl.Curve.torsionBasis`,
   `Impl.Mike.normalise`).
 
-The primality of the six concrete primes `c · 2^f − 1` of §4.5 is also not proved. It is an
-instance argument `[Fact pr.p.Prime]` of the correctness theorems, as is `4 ≤ pr.e`.
+The generic correctness theorems take `[Fact pr.p.Prime]` and `4 ≤ pr.e` as arguments. For the
+six concrete parameter sets of §4.5 both are proved (`Refine/Primes.lean`; primality by the
+kernel-checked `N + 1` certificates of `Math/Primality.lean`), and `mike_correct_fastI`, … need
+only a `MikeModel`.
+
+These four hypotheses cannot be proved in Mathlib today. They are statements about principally
+polarised abelian fourfolds, theta structures and isogenies between them (Kani's lemma, the
+theta transformation formula, Mumford's quartic relations). Mathlib has elliptic curves but no
+abelian varieties of higher dimension, no theta functions and no Mumford theory.
 
 To audit, run `#print axioms MikeVerification.Refine.Protocol.mike_correct`. It lists only
 `propext`, `Classical.choice` and `Quot.sound`.
