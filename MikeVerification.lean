@@ -11,6 +11,7 @@ import MikeVerification.Math.Isogeny4
 import MikeVerification.Math.Isogeny2
 import MikeVerification.Math.Isogeny4Hom
 import MikeVerification.Math.IsogenyChain
+import MikeVerification.Math.IsogenyChainHom
 import MikeVerification.Math.Normalise
 import MikeVerification.Math.Invariants
 import MikeVerification.Math.ThetaChange

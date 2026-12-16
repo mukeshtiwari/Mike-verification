@@ -58,15 +58,21 @@ Proved since the first version, and no longer in the "tested only" list:
   `Refine.IsogenyChain.publicKey_spec`): a step commutes with doubling on abscissae, the
   strategy-based chain computes the reference chain, and so every step is applied to a kernel
   of exact order 4 whose double is not `(0, 0)`, the precondition of the formulas;
+* that KeyGen computes an isogeny with kernel `⟨[4]K⟩` (`Math.IsogenyChainHom.chain_hom`,
+  `Refine.Normalise.publicKey_isogeny`): the composite of the `e/2` steps is a group
+  homomorphism `E_{M,0}(𝔽_{p²}) →+ E_{A'}(𝔽_{p²})` with kernel exactly `⟨[4]K⟩`, and the public
+  key is the normalised coefficient of `E_{A'}`;
 * `normalise` (`Math.Normalise`, `Refine.Normalise`): it returns the largest Montgomery
   coefficient of a curve with the `j`-invariant of the codomain of the chain, or its conjugate;
   honest public keys pass the canonical-key check of `sharedCodomain`.
 
 Still outside the proved part, and checked only by the known-answer tests (`Test/KAT.lean`):
 
-* that the composite of the `e/2` steps of KeyGen has kernel `⟨[4]K⟩`, i.e. that its codomain
-  is `E_{M,0}/⟨[4]K⟩` (each step is a homomorphism with the right kernel; the chain is tracked
-  on abscissae only, and lifting it to points is not done);
+* that `E_{A'}` is "the" quotient `E_{M,0}/⟨[4]K⟩` in the sense of algebraic geometry. The
+  homomorphism of `publicKey_isogeny` is given by explicit rational maps and has the right
+  kernel on `𝔽_{p²}`-points, but Mathlib has no isogenies, degrees or quotients of elliptic
+  curves by finite subgroups, so neither the kernel over the algebraic closure nor the
+  uniqueness of the codomain up to isomorphism can be stated;
 * that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
 * the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
   (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:

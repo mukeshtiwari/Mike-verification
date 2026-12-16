@@ -1,6 +1,7 @@
 import MikeVerification.Impl.Mike
 import MikeVerification.Refine.IsogenyChain
 import MikeVerification.Math.Normalise
+import MikeVerification.Math.IsogenyChainHom
 open WeierstrassCurve WeierstrassCurve.Affine
 
 /-!
@@ -20,6 +21,9 @@ Consequences for the protocol:
 
 * `publicKey_normalised`: the public key of KeyGen is the canonical Montgomery coefficient of
   the codomain of the 4-isogeny chain (`Refine.IsogenyChain`);
+* `publicKey_isogeny`: that codomain is the target of a group homomorphism
+  `E_{M,0}(𝔽_{p²}) →+ E_{A'}(𝔽_{p²})` with kernel exactly `⟨[4]K⟩`, `K = P₀ + [x]Q₀`
+  (`Math.Isogeny4.chain_hom`);
 * `canonical_check`: an honest public key passes the canonical-key check of `sharedCodomain`
   (`mike_rs`'s `is_canonical_pk`), whenever `kernelData` succeeds on it.
 -/
@@ -276,6 +280,41 @@ theorem publicKey_normalised {S : Setup pr.p} (h : setup pr = some S) (he : pr.e
   obtain ⟨-, hord, -, R, hR, hpk⟩ := publicKey_spec h he he2 hx
   rw [hpk]
   exact normalise_spec hR hord
+
+/-- **KeyGen computes the normalised coefficient of `E_{M,0}/⟨[4]K⟩`.** Whenever `setup`
+succeeds, for even `e ≥ 2` and odd `x`, let `K` be the point `P₀ + [x]Q₀` of `E_{M,0}(𝔽_{p²})`,
+of order `2^(e+2)`. Then there is a group homomorphism `Ψ : E_{M,0}(𝔽_{p²}) →+ E_{A'}(𝔽_{p²})` onto
+an elliptic curve `E_{A'}`, whose kernel is exactly `⟨[4]K⟩`, and `publicKey pr S x` is the
+normalised Montgomery coefficient of `E_{A'}` (Remark 4.1). -/
+theorem publicKey_isogeny {S : Setup pr.p} (h : setup pr = some S) (he : pr.e % 2 = 0)
+    (he2 : 2 ≤ pr.e) {x : ℕ} (hx : Odd x) :
+    ∃ (K : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Fp2 pr.p)
+      (Ψ : (toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+ (Mont A').toAffine.Point),
+      ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (pr.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Mont A').IsElliptic ∧ IsNormalised A' (publicKey pr S x) := by
+  have h2 : (2 : Fp2 pr.p) ≠ 0 := Torsion.two_ne_zero
+  obtain ⟨K, hK, ho, hne⟩ := Torsion.keyGen_kernel_spec h x
+  obtain ⟨x', y', h', rfl, hord⟩ :=
+    ord_of_addOrderOf (A := S.A0) h2 (pr.e + 1) K ho (fun y hy heq => by
+      have hy0 : y = 0 := by
+        have := (W_equation _ _ _ _).mp hy.1
+        exact pow_eq_zero_iff (two_ne_zero) |>.mp (by rw [this]; ring)
+      subst hy0
+      exact hne hx (congrArg (ofPoint (E := Impl.Curve.montgomery S.A0)) heq))
+  have hx₀ : ((Impl.Curve.montgomery S.A0).add S.P0
+      ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x = x' := by
+    rw [← hK]; rfl
+  obtain ⟨k, hk⟩ : ∃ k, pr.e = 2 * k := ⟨pr.e / 2, by omega⟩
+  have hk' : pr.e / 2 = k := by omega
+  have hord' : Ord S.A0 (2 * k + 2) x' := by rw [← hk]; exact hord
+  obtain ⟨Ψ, hker, -⟩ := chain_hom h2 (i := Fp2.i) (by rw [sq]; exact Fp2.i_mul_i) k h' hord'
+  obtain ⟨-, -, hell, -⟩ := publicKey_spec h he he2 hx
+  have hn := publicKey_normalised h he he2 hx
+  rw [hx₀, hk'] at hn hell
+  exact ⟨_, _, Ψ, hK, ho, hker, hell, hn⟩
 
 /-- The coefficient recomputed by `sharedCodomain` from the 4-torsion point `[2]P₈` of a curve
 `E_A` whose coefficient is normalised is `A` itself. -/

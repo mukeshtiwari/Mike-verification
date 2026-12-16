@@ -12,7 +12,8 @@ MikeVerification/
                 the Costello–Hisil 4-isogeny formulas (Isogeny4) and their composition
                 on abscissae (IsogenyChain), translations, rescalings and 2-isogenies as
                 group homomorphisms (Isogeny2), the 4-isogeny as a homomorphism with kernel
-                ⟨K⟩ (Isogeny4Hom), the six Montgomery coefficients of a curve
+                ⟨K⟩ (Isogeny4Hom), the chain on points with kernel ⟨[4]K⟩
+                (IsogenyChainHom), the six Montgomery coefficients of a curve
                 (Normalise),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
@@ -83,6 +84,13 @@ stated over `Params`.
   its `x`-coordinate is `φ(x)` (`iso4_some`). `Refine.XOnly.fourIsogeny_hom` (and
   `fourIsogeny_hom_of_ord` for every step of the chain of KeyGen) shows that the executable
   `x`-only evaluation computes this homomorphism on abscissae.
+- `Math.IsogenyChainHom` and `Refine.Normalise`: KeyGen computes an isogeny with kernel
+  `⟨[4]K⟩`. `chain_hom` lifts the reference chain to points of Mathlib's groups by induction
+  on the number of steps: the composite is a homomorphism whose kernel is exactly `⟨[4]K⟩`.
+  `publicKey_isogeny` (and `publicKey_isogeny_fastI`, … in `Refine.Primes`) instantiates it
+  with `K = P₀ + [x]Q₀`. For every valid secret key there is a homomorphism
+  `Ψ : E_{M,0}(𝔽_{p²}) →+ E_{A'}(𝔽_{p²})` onto an elliptic curve, with `ker Ψ = ⟨[4]K⟩`, and the
+  public key is the normalised coefficient of `E_{A'}`.
 - `Math.Normalise` and `Refine.Normalise`: `normalise` is `NormaliseMontgomery` (Remark 4.1).
   The Montgomery coefficients `c` of the curves with the `j`-invariant of `E_A` are exactly the
   six values computed from a point of order 4 (`jMont_eq_iff`), so `normalise` returns the
@@ -161,10 +169,10 @@ See `Trusted/Axioms.lean`.
 
 **Not covered:**
 
-- that the chain of 4-isogenies of KeyGen computes `E_{M,0}/⟨[4]K⟩`. Each step is proved to
-  be a group homomorphism with kernel `⟨K_i⟩`, and the chain is proved to be well defined on
-  abscissae, but the chain is not lifted to points, so the kernel of the composite is not
-  identified with `⟨[4]K⟩`;
+- that `E_{A'}` is the quotient `E_{M,0}/⟨[4]K⟩` in the sense of algebraic geometry. KeyGen's
+  homomorphism is given by explicit rational maps and has kernel `⟨[4]K⟩` on `𝔽_{p²}`-points.
+  Mathlib has no isogenies, degrees or quotients by finite subgroups, so the kernel over the
+  algebraic closure and the uniqueness of the codomain up to isomorphism cannot be stated;
 - that `P`, `Q` generate all of `E[2ⁿ]` (they generate a subgroup `≅ (ℤ/2ⁿ)²`; equality needs
   `#E[2ⁿ] = 4ⁿ`, which Mathlib does not have);
 - what the theta 2-isogeny, gluing and doubling formulas compute geometrically. They are

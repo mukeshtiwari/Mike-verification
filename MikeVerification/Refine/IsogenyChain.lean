@@ -23,10 +23,9 @@ result is a point of exact order 4 on the codomain.
 every valid secret key) and even `e`, `publicKey` is `normalise` applied to a point of order 4
 on the elliptic curve `E_{A'}` reached by the reference chain.
 
-Each step is a group homomorphism with kernel `⟨K⟩` (`Refine.XOnly.fourIsogeny_hom_of_ord`).
-What is still not proved is that the composite of the chain has kernel `⟨[4]K⟩`, i.e. that
-`E_{A'}` is `E_{M,0}/⟨[4]K⟩`: the chain is treated on abscissae, and lifting it to points of
-Mathlib's groups is not done. What `normalise` does
+Each step is a group homomorphism with kernel `⟨K⟩` (`Refine.XOnly.fourIsogeny_hom_of_ord`),
+and `Math.IsogenyChainHom.chain_hom` lifts the reference chain to points: its composite is a
+homomorphism with kernel `⟨[4]K⟩` (used in `Refine.Normalise.publicKey_isogeny`). What `normalise` does
 to `A'` is the subject of `Refine.Normalise`.
 -/
 

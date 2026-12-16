@@ -42,6 +42,22 @@ structure Data (A t s : F) : Prop where
   rel : Rel A t
   s2 : 2 * s ^ 2 = -(t * (t ^ 2 + 1))
 
+/-- **The data of a step from its kernel point.** If `K = (t, y₄)` satisfies `[2]K = (α, 0)` with
+`α ≠ 0` (a point of order 4 not above `(0, 0)`) and `i² = -1`, then `t` and
+`s = t (t² - 1)/(2 i y₄)` are the data of a 4-isogeny step. -/
+theorem Data.of_two_nsmul [DecidableEq F] {A t y4 α i : F} (hi : i ^ 2 = -1) (h2 : (2 : F) ≠ 0)
+    {hK : (Mont A).toAffine.Nonsingular t y4} {hα : (Mont A).toAffine.Nonsingular α 0}
+    (hα0 : α ≠ 0) (h2K : (2 : ℕ) • Point.some t y4 hK = Point.some α 0 hα) :
+    Data A t (t * (t ^ 2 - 1) / (2 * i * y4)) := by
+  obtain ⟨hrel, -, hy4, ht, ht1, ht2⟩ := rel_of_order_four h2 hα0 h2K
+  have eK : y4 ^ 2 = t ^ 3 + A * t ^ 2 + 1 * t := (W_equation _ _ _ _).mp hK.1
+  refine ⟨h2, ht, ht1, ht2, hrel, ?_⟩
+  have hi0 : i ≠ 0 := fun h => by simp [h] at hi
+  have hrel' : 2 * t * (t ^ 2 + 1) * A = -(t ^ 4 + 6 * t ^ 2 + 1) := hrel
+  simp only [div_pow, mul_pow, hi]
+  field_simp
+  linear_combination 2 * (t ^ 2 + 1) * eK + t * hrel'
+
 /-! ### The intermediate curves -/
 
 /-- `x([2]K)`. -/

@@ -23,6 +23,7 @@ For each of the six parameter sets of `Impl.Mike` this file proves
 * that the 4-isogeny chain of KeyGen is well defined for every valid secret key
   (`keyGen_chain_fastI`, …, from `Refine.IsogenyChain.publicKey_spec`), that the public key
   is the normalised Montgomery coefficient of its codomain (`publicKey_normalised_fastI`, …),
+  that this codomain is that of an isogeny with kernel `⟨[4]K⟩` (`publicKey_isogeny_fastI`, …),
   and that it passes the canonical-key check of SharedSecret (`canonical_check_fastI`, …).
 -/
 
@@ -209,6 +210,76 @@ theorem publicKey_normalised_rigorousV {S : Setup rigorousV.p} (h : setup rigoro
     IsNormalised (Math.Isogeny4.chain (rigorousV.e / 2) (S.A0, ((Impl.Curve.montgomery S.A0).add S.P0
       ((Impl.Curve.montgomery S.A0).smul x S.Q0)).x)).1 (publicKey rigorousV S x) :=
   publicKey_normalised h (by decide) (by decide) (validSk_odd hx)
+
+/-- For FastMIKE-I, KeyGen computes the normalised Montgomery coefficient of the codomain of an
+isogeny with kernel `⟨[4]K⟩`, `K = P₀ + [x]Q₀` (`Refine.Normalise.publicKey_isogeny`). The same
+statement holds for the other parameter sets. -/
+theorem publicKey_isogeny_fastI {S : Setup fastI.p} (h : setup fastI = some S) {x : ℕ}
+    (hx : ValidSk fastI x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 fastI.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (fastI.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey fastI S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_isogeny_fastIII {S : Setup fastIII.p} (h : setup fastIII = some S) {x : ℕ}
+    (hx : ValidSk fastIII x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 fastIII.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (fastIII.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey fastIII S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_isogeny_fastV {S : Setup fastV.p} (h : setup fastV = some S) {x : ℕ}
+    (hx : ValidSk fastV x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 fastV.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (fastV.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey fastV S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_isogeny_rigorousI {S : Setup rigorousI.p} (h : setup rigorousI = some S) {x : ℕ}
+    (hx : ValidSk rigorousI x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 rigorousI.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (rigorousI.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey rigorousI S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_isogeny_rigorousIII {S : Setup rigorousIII.p} (h : setup rigorousIII = some S) {x : ℕ}
+    (hx : ValidSk rigorousIII x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 rigorousIII.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (rigorousIII.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey rigorousIII S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
+theorem publicKey_isogeny_rigorousV {S : Setup rigorousV.p} (h : setup rigorousV = some S) {x : ℕ}
+    (hx : ValidSk rigorousV x) :
+    ∃ (K : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point) (A' : Impl.Fp2 rigorousV.p)
+      (Ψ : (Refine.Curve.toW (Impl.Curve.montgomery S.A0)).toAffine.Point →+
+        (Math.Mont A').toAffine.Point),
+      Refine.Curve.ofPoint K = (Impl.Curve.montgomery S.A0).add S.P0
+        ((Impl.Curve.montgomery S.A0).smul x S.Q0) ∧
+      addOrderOf K = 2 ^ (rigorousV.e + 2) ∧
+      Ψ.ker = AddSubgroup.zmultiples ((4 : ℕ) • K) ∧
+      (Math.Mont A').IsElliptic ∧ IsNormalised A' (publicKey rigorousV S x) :=
+  publicKey_isogeny h (by decide) (by decide) (validSk_odd hx)
 
 /-- For FastMIKE-I, the public key of a valid secret key passes the canonical-key check of
 `sharedCodomain`, for any party `y` on whose input `kernelData` succeeds. The same statement

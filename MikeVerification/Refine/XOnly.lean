@@ -236,17 +236,8 @@ theorem fourIsogeny_hom {A t y4 α : Impl.Fp2 p}
       ∀ (Q : (toW (Impl.Curve.montgomery A)).toAffine.Point) (R : XOnly.KPt p), IsRep Q R →
         IsRep (ψ Q) (XOnly.fourIsogenyEval (XOnly.fourIsogenyCodomain (X4, Z4)).2 R) := by
   have h2 := two_ne_zero' (p := p)
-  obtain ⟨hrel, -, hy4, ht, ht1, ht2⟩ := Isogeny4.rel_of_order_four h2 hα0 h2K
-  have eK : y4 ^ 2 = t ^ 3 + A * t ^ 2 + 1 * t := (W_equation _ _ _ _).mp hK.1
-  have hi : Impl.Fp2.i (p := p) ^ 2 = -1 := by rw [sq]; exact Impl.Fp2.i_mul_i
   -- the scaling constant `s = t (t² - 1) / (2 i y₄)`, a square root of `-t (t² + 1)/2`
-  have hd : Isogeny4Hom.Data A t (t * (t ^ 2 - 1) / (2 * Impl.Fp2.i * y4)) := by
-    refine ⟨h2, ht, ht1, ht2, hrel, ?_⟩
-    have hi0 : Impl.Fp2.i (p := p) ≠ 0 := fun h => by simp [h] at hi
-    have hrel' : 2 * t * (t ^ 2 + 1) * A = -(t ^ 4 + 6 * t ^ 2 + 1) := hrel
-    simp only [div_pow, mul_pow, hi]
-    field_simp
-    linear_combination 2 * (t ^ 2 + 1) * eK + t * hrel'
+  have hd := Isogeny4Hom.Data.of_two_nsmul (by rw [sq]; exact Impl.Fp2.i_mul_i) h2 hα0 h2K
   refine ⟨Isogeny4Hom.iso4 hd, Isogeny4Hom.ker_iso4 hd hK, ?_⟩
   intro Q R hR
   rw [fourIsogenyCodomain_eq, fourIsogenyEval_eq]
