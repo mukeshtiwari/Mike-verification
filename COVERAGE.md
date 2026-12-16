@@ -50,7 +50,7 @@ Status:
 | Corollary C.2, §C.3 (`E₀ ≅ E₀'`, `j = 1728`) | `Math.setup_iso`, `Math.E₀_j`, `Math.setup_isElliptic` (in `Math/Curves.lean`) | Proved |
 | Lemmas C.1–C.3, Theorem C.1 (Weil restriction, Scholten isogeny) | — | Not formalised |
 | Appendix D (⊗-MIKE) | — | Not formalised |
-| Theorem E.1 (theta 2-isogeny formulas) | `Impl.Theta.isogenyCodomain`, `isogenyEval`; `Refine.ThetaIsogeny.isogenyEval_tauAct`, `double_eq_isogeny_comp`, `nullRel_isogenyCodomain` | Proved (part): `[i]`-equivariance, `[2]0 = 0`, doubling as two steps. The geometric meaning is Not formalised. Tested |
+| Theorem E.1 (theta 2-isogeny formulas) | `Impl.Theta.isogenyCodomain`, `isogenyEval`; `Refine.ThetaIsogeny.isogenyEval_tauAct`, `double_eq_isogeny_comp`, `nullRel_isogenyCodomain` | Proved (part): `[i]`-equivariance, `[2]0 = 0`, doubling as two steps. On products of elliptic curves (`Refine.ThetaProduct.isogenyEval_rep4`, `double_rep4`; `Math.Theta1.iso_rep`, `double_rep`), `isogenyEval` is the product of theta 2-isogenies (homomorphisms with kernel `{0, (α, 0)}`) and doubling is `[2]`. The geometric meaning on non-product fourfolds is Not formalised. Tested |
 | Algorithm 4 (WeilCodomain) | `Impl.Theta.weilCodomain`; `Refine.ThetaIsogeny.weilQuadrics_ofInvDual`, `ofInvDual_invNull_isSym` | Proved (part): Lemma H.5 transfers from the dual null point, and the output is `[i]`-symmetric. Tested |
 
 ## Appendix F (kernels, gluing)

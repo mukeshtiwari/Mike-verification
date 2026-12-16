@@ -75,8 +75,10 @@ Still outside the proved part, and checked only by the known-answer tests (`Test
   uniqueness of the codomain up to isomorphism can be stated;
 * that the basis generates all of `E[2ⁿ]` (this needs `#E[2ⁿ] = 4ⁿ`);
 * the geometric meaning of the theta-model 2-isogeny, gluing and doubling formulas
-  (`Impl.Theta`, `Impl.Gluing`). `Refine.ThetaIsogeny` proves their algebraic consistency:
-  `[i]`-equivariance, `[2]0 = 0`, doubling as two 2-isogeny steps;
+  (`Impl.Theta`, `Impl.Gluing`) on fourfolds that are not products of elliptic curves.
+  `Refine.ThetaIsogeny` proves their algebraic consistency (`[i]`-equivariance, `[2]0 = 0`,
+  doubling as two 2-isogeny steps). On products of elliptic curves, `Refine.ThetaProduct`
+  proves that doubling is `[2]` and that the 2-isogeny formula is a product of 2-isogenies;
 * that the deterministic choices agree with `mike_py` byte for byte (`Impl.Curve.torsionBasis`,
   `Impl.Mike.normalise`).
 

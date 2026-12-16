@@ -17,13 +17,16 @@ MikeVerification/
                 (Normalise),
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
+                level-2 theta coordinates on elliptic curves: theta doubling and the theta
+                2-isogeny act on Mathlib points (Theta1),
                 an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
                 (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4),
                 the CTR_DRBG that seeds the reference test vectors (DRBG)
   Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, IsogenyChain,
-                Normalise, Theta, ThetaIsogeny, Invariants, Protocol), the concrete parameter
+                Normalise, Theta, ThetaIsogeny, ThetaProduct, Invariants, Protocol), the
+                concrete parameter
                 sets (Primes)
   Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
 ```
@@ -104,6 +107,17 @@ stated over `Params`.
   `[i]`-symmetric points), so a codomain null point satisfies it as soon as the dual null
   point output by Algorithm 4 does; the 2-isogeny and doubling formulas commute with the
   action of `[i]`; `[2]0 = 0`; and doubling is the composition of two 2-isogeny steps.
+- `Math.Theta1` and `Refine.ThetaProduct`: what the dimension-4 doubling and 2-isogeny
+  formulas compute on products of elliptic curves. In dimension 1, a level-2 theta point
+  `(θ₁ : θ₂)` with null point `(a : b)` corresponds to a point of the Montgomery curve with
+  `A = -(α + 1/α)`, `α = (a² + b²)/(2ab)`. On these points the theta doubling is `[2]`
+  (`double_rep`), and the theta 2-isogeny is a group homomorphism `Theta1.iso` with kernel
+  `{0, (α, 0)}`, built from a translation, a Vélu 2-isogeny and a rescaling (`iso_rep`). The
+  Hadamard transform of `Impl.Theta` tensorizes on product points (`had_prod4`). For the
+  `[i]`-symmetric product null point of `E₀ × E₁ × E₁ × E₀`, `Struct4.double` therefore
+  computes `[2]` on each factor (`double_rep4`), and `isogenyEval` computes the product of
+  the theta 2-isogenies (`isogenyEval_rep4`). An example over `𝔽₁₁` shows that the
+  hypotheses can be satisfied.
 - `Refine.Theta`: the Hadamard transforms are the character sums and square to `2^g`. The
   fast compressed transform agrees with the full one on `[i]`-symmetric points, and
   compression and the pseudo-inverse are correct.
@@ -175,10 +189,13 @@ See `Trusted/Axioms.lean`.
   algebraic closure and the uniqueness of the codomain up to isomorphism cannot be stated;
 - that `P`, `Q` generate all of `E[2ⁿ]` (they generate a subgroup `≅ (ℤ/2ⁿ)²`; equality needs
   `#E[2ⁿ] = 4ⁿ`, which Mathlib does not have);
-- what the theta 2-isogeny, gluing and doubling formulas compute geometrically. They are
-  exercised by the KATs, and `Refine.ThetaIsogeny` proves their algebraic consistency, but the
-  quadrics of Lemma H.5(2) at a codomain are not a formal consequence of the formulas (they
-  fail on random inputs), so `weilQuadrics` stays a hypothesis.
+- what the theta 2-isogeny, gluing and doubling formulas compute on fourfolds that are not
+  products of elliptic curves. This is where MIKE's chain lives after the gluing, and Mathlib
+  has no abelian varieties of dimension > 1. `Refine.ThetaProduct` covers products of four
+  elliptic curves, except the codomain computation of Algorithm 4 and the dimension-2 gluing
+  formulas. The formulas are exercised by the KATs, and `Refine.ThetaIsogeny` proves their
+  algebraic consistency. The quadrics of Lemma H.5(2) at a codomain do not follow formally
+  from the formulas (they fail on random inputs), so `weilQuadrics` stays a hypothesis.
 
 ## Differential testing against mike_rs
 

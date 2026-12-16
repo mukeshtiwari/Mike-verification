@@ -15,6 +15,7 @@ import MikeVerification.Math.IsogenyChainHom
 import MikeVerification.Math.Normalise
 import MikeVerification.Math.Invariants
 import MikeVerification.Math.ThetaChange
+import MikeVerification.Math.Theta1
 import MikeVerification.Math.Primality
 import MikeVerification.Spec.Protocol
 import MikeVerification.Impl.Basic
@@ -36,6 +37,7 @@ import MikeVerification.Refine.Normalise
 import MikeVerification.Refine.Theta
 import MikeVerification.Refine.Invariants
 import MikeVerification.Refine.ThetaIsogeny
+import MikeVerification.Refine.ThetaProduct
 import MikeVerification.Refine.Protocol
 import MikeVerification.Refine.Primes
 import MikeVerification.Test.KAT
