@@ -18,7 +18,8 @@ and for the codomain theta structures computed by both parties:
   the quadrics `F₁, …, F₆` (the hypothesis `MikeModel.weilQuadrics`) hold at the computed
   theta null point;
 * the `[i]`-adapted coordinates (Corollary G.3) vanish at the odd indices and are nonzero at
-  the even ones (the hypothesis `MikeModel.nonvanishing`), and Lemma H.1 holds numerically;
+  the even ones (genericity: no longer a hypothesis of `mike_correct`, but the condition
+  under which the `S_MIKE` form of Theorem 4.2 applies), and Lemma H.1 holds numerically;
 * `I₀ ≠ 0` and the normalisation `J₁ = 3 I₀` of Algorithm 3;
 * `specialModuli = (2 I_k / I₀)ₖ` with `I_MIKE` evaluated directly from Definition 4.2
   (an instance of the theorem `Refine.Invariants.specialModuli_eq`);
@@ -40,7 +41,7 @@ def nullRelB {F : Type*} [CommRing F] [DecidableEq F] (a : Fin 16 → F) : Bool 
   -a 0 * a 9 + a 1 * a 8 - a 6 * a 15 + a 7 * a 14 == 0 &&
   -a 2 * a 11 + a 3 * a 10 - a 4 * a 13 + a 5 * a 12 == 0
 
-/-- Proposition G.3, `MikeModel.nonvanishing` and Lemma H.1 on the adapted coordinates. -/
+/-- Proposition G.3, nonvanishing of the even adapted coordinates, and Lemma H.1. -/
 def adaptedChecks {p : ℕ} (T : Struct4 (ZMod p)) : Bool :=
   let b := adapted (nullFn T)
   oddList.all (fun j => b j == 0) &&

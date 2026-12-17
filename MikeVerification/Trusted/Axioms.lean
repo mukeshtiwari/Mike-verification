@@ -23,13 +23,14 @@ parameters `pr` and setup `S` consists of:
 * `thetaChange`: the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2, H.3 and the theta
   transformation formula [Dar25b, Thm 6.2.10], [Rob23, App. B.1]). In the `[i]`-adapted
   coordinates of Corollary G.3 (`Math.Invariants.adapted`), the theta null points of isomorphic
-  fourfolds are related by `b (π i) = λ ε_i b' i` with `π` the index permutation of a matrix in
-  `GL₄(𝔽₂)` (`Math.Invariants.linOf`), signs `ε_i = ±1` and a scalar `λ`.
-  The rest of Theorem 4.2 — Lemma H.1 and Proposition H.2 (the `GL₄(𝔽₂)` computation that the
-  paper does in SageMath) — is proved in `Math/Invariants.lean` and `Math/ThetaChange.lean`
-  (`thm42_of_thetaChange`).
-* `nonvanishing`: the ten `[i]`-even adapted coordinates of an honestly computed null point
-  are nonzero (genericity; `I₀ ≠ 0` is a special case).
+  fourfolds are related by `b (π i) = λ ε_i b' i` with `π` an index permutation fixing `0`,
+  signs `ε_i = ±1` and a scalar `λ`. The paper gives `π` as the permutation of a matrix in
+  `GL₄(𝔽₂)` (`Math.Invariants.linOf`); that form implies this one
+  (`Refine.Protocol.thetaChange_of_linear`), and linearity is not needed.
+  The rest of Theorem 4.2 is proved: the rescaling of `I₀` and of the power sums `J_n`, which
+  is all the hash needs (`Math.Invariants.imike_of_thetaChange`), and the paper's `S_MIKE`
+  form via Lemma H.1 and Proposition H.2, the `GL₄(𝔽₂)` computation that the paper does in
+  SageMath (`thm42_of_thetaChange`, `Refine.Protocol.thm42`).
 * `weilQuadrics`: Lemma H.5(2): the quadrics `F₁, …, F₆` of Eq. (23) vanish at honestly
   computed theta null points. (Lemma H.5(1), the `[i]`-symmetry, is proved for the implementation:
   `Refine.Protocol.sharedCodomain_isSym`.) By `Refine.ThetaIsogeny.weilQuadrics_ofInvDual` it is
@@ -37,9 +38,16 @@ parameters `pr` and setup `S` consists of:
   is stable under the Hadamard transform. It is not a formal consequence of the isogeny
   formulas: the quadrics fail at the codomain computed from random inputs.
 
-`Test/Invariants.lean` evaluates `notFp`, `basis`, `nonvanishing` and `weilQuadrics`, and the
-consequence `J_MIKE(X_AB) = J_MIKE(X_BA)` of `commute` and `thetaChange`, on the known-answer
-vectors of all six parameter sets.
+Earlier versions also assumed `nonvanishing`: the ten `[i]`-even adapted coordinates of an
+honestly computed null point are nonzero (genericity). It is no longer a hypothesis. It is
+needed for the `S_MIKE` form of Theorem 4.2 (an `[i]`-odd index could otherwise be sent to an
+even index with a zero coordinate), but the hashed invariants agree without it: such indices
+only meet zero coordinates, which do not contribute to the power sums
+(`Math.Invariants.imike_of_thetaChange`, `Refine.Invariants.absoluteInvariants_congr_of_J`).
+
+`Test/Invariants.lean` evaluates `notFp`, `basis` and `weilQuadrics` (and the former
+`nonvanishing`), and the consequence `J_MIKE(X_AB) = J_MIKE(X_BA)` of `commute` and
+`thetaChange`, on the known-answer vectors of all six parameter sets.
 
 Proved since the first version, and no longer in the "tested only" list:
 
@@ -78,8 +86,10 @@ Still outside the proved part, and checked only by the known-answer tests (`Test
   (`Impl.Theta`, `Impl.Gluing`) on fourfolds that are not products of elliptic curves.
   `Refine.ThetaIsogeny` proves their algebraic consistency (`[i]`-equivariance, `[2]0 = 0`,
   doubling as two 2-isogeny steps). On products of elliptic curves, `Refine.ThetaProduct`
-  proves that doubling is `[2]`, that the 2-isogeny formula is a product of 2-isogenies, and
-  that Algorithm 4 returns the product codomain;
+  proves that doubling is `[2]`, that the 2-isogeny formula is a product of 2-isogenies,
+  that Algorithm 4 returns the product codomain from 8-torsion points above the kernel, and
+  (`Refine.ThetaChainProduct`, `Math.Theta1Chain`) that the whole chain computes a product of
+  chains of 2-isogenies with kernels `⟨[4]Tⱼ⟩`;
 * that the deterministic choices agree with `mike_py` byte for byte (`Impl.Curve.torsionBasis`,
   `Impl.Mike.normalise`).
 

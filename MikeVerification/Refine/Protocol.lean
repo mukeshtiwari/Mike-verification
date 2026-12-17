@@ -10,12 +10,16 @@ import MikeVerification.Refine.Normalise
 The executable protocol `Impl.Mike.{keyGen, sharedSecret}` is an instance of the abstract
 `Spec.InvNIKE` (`nike`, `nike_shared`). Its correctness, `mike_correct`, is derived from:
 
-* the proved refinement `Refine.Invariants.absoluteInvariants_congr` (the hashed invariants
-  computed by `Impl` are `J_MIKE` normalised, hence invariant under `S_MIKE` and rescaling);
+* the proved refinement `Refine.Invariants.absoluteInvariants_congr_of_J` (the hashed
+  invariants computed by `Impl` are `J_MIKE` normalised by `I₀`, so they agree as soon as `I₀`
+  and the power sums `J_n` rescale consistently);
 * the proved `sharedCodomain_isSym`: computed theta null points are `[i]`-symmetric
   (Lemma H.5(1));
-* the proved `Math.Invariants.thm42_of_thetaChange` (Lemma H.1 and Proposition H.2): the
-  invariants transform by `S_MIKE` under any change of `[i]`-adapted theta structure;
+* the proved `Math.Invariants.imike_of_thetaChange` (Lemma H.1 and a reindexing): under a change
+  of `[i]`-adapted theta structure `b ∘ π = λ ε b'`, `I₀` and the power sums `J_n` rescale by
+  `λ²` and `λ^{2n}`, for any injective `π` fixing `0` and without any nonvanishing condition.
+  (The paper's sharper conclusion, `σ ∈ S_MIKE` by Proposition H.2, is `thm42`; it is not
+  needed for correctness);
 * the proved `sharedCodomain_isSome`: an honest public key decodes to itself
   (`decodePk?_encodePk`), passes the canonical-key check (`Refine.Normalise.canonical_check`)
   and the gluing returns the two chain-kernel images, so SharedSecret produces a codomain as
@@ -28,11 +32,13 @@ The executable protocol `Impl.Mike.{keyGen, sharedSecret}` is an instance of the
   - `commute`: the codomains computed by honest parties are isomorphic (module-action
     commutativity, Theorem 2.3 / §4.2, and Theorem 4.1 for the gluing);
   - `thetaChange`: Lemmas H.2–H.3 with the theta transformation formula: the `[i]`-adapted
-    null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index permutation, signs and a
-    scalar;
-  - `nonvanishing`: the `[i]`-even adapted coordinates of honestly computed null points are
-    nonzero;
+    null points of isomorphic fourfolds differ by an index permutation fixing `0`, signs and a
+    scalar (weaker than the paper's `GL₄(𝔽₂)` form, `thetaChange_of_linear`);
   - `weilQuadrics`: Lemma H.5(2) for honestly computed null points.
+
+  Earlier versions also assumed that the `[i]`-even adapted coordinates of computed null points
+  are nonzero (genericity). That hypothesis is gone: it is needed for the `S_MIKE` form of
+  Theorem 4.2, not for the hashed invariants to agree.
 
 The set of honest keys is **not** a parameter of the model: it is the concrete predicate
 `ValidSk`, which is exactly the image of the sampling map `skOfBytes` (`skOfBytes_valid`,
@@ -234,15 +240,12 @@ structure MikeModel [Fact pr.p.Prime] where
   /-- Lemmas H.2, H.3 and the theta transformation formula ([Dar25b, Thm 6.2.10], [Rob23,
   App. B.1]): the `[i]`-adapted theta null points `b = adapted (nullFn X)`,
   `b' = adapted (nullFn Y)` of isomorphic fourfolds with `𝔽_p`-rational `[i]`-adapted theta
-  structures satisfy `b (π i) = λ ε_i b' i`, for the index permutation `π` of a matrix in
-  `GL₄(𝔽₂)`, signs `ε_i = ±1` and a scalar `λ`. -/
-  thetaChange : ∀ X Y, Iso X Y → ∃ (u : Fin 4 → Fin 16) (ε : Fin 16 → ZMod pr.p)
-    (l : (ZMod pr.p)ˣ), Function.Injective (linOf u) ∧ (∀ i, ε i = 1 ∨ ε i = -1) ∧
-    ∀ i, adapted (nullFn X) (linOf u i) = l * ε i * adapted (nullFn Y) i
-  /-- Genericity: the ten `[i]`-even adapted coordinates of an honestly computed null point
-  are nonzero (so that the invariants are defined, `I₀ ≠ 0`, and Proposition H.2 applies). -/
-  nonvanishing : ∀ x y X, ValidSk pr x → ValidSk pr y →
-    sharedCodomain pr x (publicKey pr S y) = some X → ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
+  structures satisfy `b (π i) = λ ε_i b' i`, for an index permutation `π` fixing `0`, signs
+  `ε_i = ±1` and a scalar `λ`. The paper gives this with `π` the permutation of a matrix in
+  `GL₄(𝔽₂)`, which is stronger (`thetaChange_of_linear`); linearity is not needed. -/
+  thetaChange : ∀ X Y, Iso X Y → ∃ (π : Fin 16 → Fin 16) (ε : Fin 16 → ZMod pr.p)
+    (l : (ZMod pr.p)ˣ), Function.Injective π ∧ π 0 = 0 ∧ (∀ i, ε i = 1 ∨ ε i = -1) ∧
+    ∀ i, adapted (nullFn X) (π i) = l * ε i * adapted (nullFn Y) i
   /-- Lemma H.5(2) for honestly computed codomains. -/
   weilQuadrics : ∀ x y X, ValidSk pr x → ValidSk pr y →
     sharedCodomain pr x (publicKey pr S y) = some X → WeilQuadrics (nullFn X)
@@ -265,14 +268,26 @@ theorem sharedCodomain_isSym (he : 4 ≤ pr.e) {x : ℕ} {A : Fp2 pr.p} {X : Str
       rw [← h.2, hn]
       exact Refine.Theta.isogenyChain_isSym _ _ _
 
-/-- **Theorem 4.2 (⇒)**, derived from `thetaChange` by Lemma H.1 and Proposition H.2. -/
-theorem MikeModel.thm42 [Fact pr.p.Prime] (M : MikeModel pr S) {X Y : Struct4 (ZMod pr.p)}
-    (hXY : M.Iso X Y) (hX : Sym (nullFn X)) (hY : Sym (nullFn Y))
-    (hnz : ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0) :
-    ∃ σ ∈ SMIKE, ∃ u : (ZMod pr.p)ˣ,
-      IMIKE (nullFn Y) = fun i => (u : ZMod pr.p) * act σ (IMIKE (nullFn X)) i := by
-  obtain ⟨u, ε, l, hinj, hε, h⟩ := M.thetaChange X Y hXY
-  obtain ⟨σ, hσ, hI⟩ := thm42_of_thetaChange hX hY hnz ⟨u, rfl⟩ hinj hε l h
+/-- The theta transformation formula in the form of the paper (Lemmas H.2–H.3: the index
+permutation of a matrix `U ∈ GL₄(𝔽₂)`) implies the form assumed by `MikeModel.thetaChange`. -/
+theorem thetaChange_of_linear {F : Type*} [CommRing F] {a a' : Fin 16 → F} {u : Fin 4 → Fin 16}
+    (hinj : Function.Injective (linOf u)) {ε : Fin 16 → F} (hε : ∀ i, ε i = 1 ∨ ε i = -1)
+    {l : Fˣ} (h : ∀ i, adapted a (linOf u i) = l * ε i * adapted a' i) :
+    ∃ (π : Fin 16 → Fin 16) (ε : Fin 16 → F) (l : Fˣ), Function.Injective π ∧ π 0 = 0 ∧
+      (∀ i, ε i = 1 ∨ ε i = -1) ∧ ∀ i, adapted a (π i) = l * ε i * adapted a' i :=
+  ⟨linOf u, ε, l, hinj, linOf_zero u, hε, h⟩
+
+/-- **Theorem 4.2 (⇒)** in the form of the paper (`I = u · σ(I')` with `σ ∈ S_MIKE`), from the
+paper's form of the theta transformation formula and the genericity condition that the
+`[i]`-even adapted coordinates are nonzero (Lemma H.1 and Proposition H.2). The correctness
+theorem does not use it: it needs neither linearity nor nonvanishing
+(`Math.Invariants.imike_of_thetaChange`). -/
+theorem thm42 {F : Type*} [Field F] {a a' : Fin 16 → F} (ha : Sym a) (ha' : Sym a')
+    (hnz : ∀ j ∉ oddList, adapted a j ≠ 0) {u : Fin 4 → Fin 16}
+    (hinj : Function.Injective (linOf u)) {ε : Fin 16 → F} (hε : ∀ i, ε i = 1 ∨ ε i = -1)
+    (l : Fˣ) (h : ∀ i, adapted a (linOf u i) = l * ε i * adapted a' i) :
+    ∃ σ ∈ SMIKE, ∃ c : Fˣ, IMIKE a' = fun i => (c : F) * act σ (IMIKE a) i := by
+  obtain ⟨σ, hσ, hI⟩ := thm42_of_thetaChange ha ha' hnz ⟨u, rfl⟩ hinj hε l h
   exact ⟨σ, hσ, l⁻¹ ^ 2, by rw [Units.val_pow_eq_pow_val]; exact hI⟩
 
 /-- An honest party decodes the other party's public key to that party's `publicKey`. -/
@@ -293,13 +308,10 @@ theorem mike_correct [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
     show (decodePk? pr (keyGen pr S b).1).bind (sharedCodomain pr a) = _
     rw [decodePk?_keyGen]; rfl
   -- facts about every computed codomain
-  let Good : Struct4 (ZMod pr.p) → Prop := fun X =>
-    NullRel (nullFn X) ∧ ∀ j ∉ oddList, adapted (nullFn X) j ≠ 0
+  let Good : Struct4 (ZMod pr.p) → Prop := fun X => NullRel (nullFn X)
   have good : ∀ a b X, ValidSk pr a → ValidSk pr b →
       sharedCodomain pr a (publicKey pr S b) = some X → Good X :=
-    fun a b X ha hb h =>
-      ⟨⟨isSym_sym (sharedCodomain_isSym he h), M.weilQuadrics a b X ha hb h⟩,
-        M.nonvanishing a b X ha hb h⟩
+    fun a b X ha hb h => ⟨isSym_sym (sharedCodomain_isSym he h), M.weilQuadrics a b X ha hb h⟩
   have hsome : ∀ a b, ValidSk pr b → ∃ X, sharedCodomain pr a (publicKey pr S b) = some X :=
     fun a b hb => Option.isSome_iff_exists.mp
       (sharedCodomain_isSome hS he2 (by omega) hb (M.notFp b hb) (M.basis b hb))
@@ -311,10 +323,11 @@ theorem mike_correct [Fact pr.p.Prime] [Fact (¬ IsSquare (-1 : ZMod pr.p))]
         obtain ⟨Y, hY⟩ := hsome b a ha
         exact ⟨X, Y, (hobj a b).trans hX, (hobj b a).trans hY, M.commute a b X Y ha hb hX hY,
           good a b X ha hb hX, good b a Y hb ha hY⟩
-      key_iso := fun X Y ⟨hXY, ⟨hX, hXnz⟩, ⟨hY, _⟩⟩ => by
-        obtain ⟨σ, hσ, u, hI⟩ := M.thm42 hXY hX.toSym hY.toSym hXnz
+      key_iso := fun X Y ⟨hXY, hX, hY⟩ => by
+        obtain ⟨π, ε, l, hinj, hπ0, hε, h⟩ := M.thetaChange X Y hXY
+        obtain ⟨h0, hJ⟩ := imike_of_thetaChange hX.toSym hY.toSym hinj hπ0 hε (l : ZMod pr.p) h
         show hashInvariants pr (absoluteInvariants X) = hashInvariants pr (absoluteInvariants Y)
-        rw [absoluteInvariants_congr hY hX hσ u hI] }
+        rw [absoluteInvariants_congr_of_J hX hY (pow_ne_zero 2 l.ne_zero) h0 hJ] }
   simp only [← nike_shared (S := S)]
   exact (nike pr S).correct H hx hy
 

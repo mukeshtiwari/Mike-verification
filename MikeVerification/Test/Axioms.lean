@@ -2,7 +2,7 @@ import MikeVerification.Refine.Protocol
 import MikeVerification.Refine.XOnly
 import MikeVerification.Refine.Normalise
 import MikeVerification.Refine.Primes
-import MikeVerification.Refine.ThetaProduct
+import MikeVerification.Refine.ThetaChainProduct
 import MikeVerification.Math.IsogenyChainHom
 
 /-!
@@ -34,6 +34,10 @@ open MikeVerification in
   Math.Isogeny4.chain_hom
   Math.Isogeny4Hom.ker_iso4
   Math.Invariants.thm42_of_thetaChange
+  Math.Invariants.imike_of_thetaChange
+  Refine.Invariants.absoluteInvariants_congr_of_J
+  Refine.Protocol.thm42
+  Refine.Protocol.thetaChange_of_linear
   Math.Invariants.propH2
   Math.Theta1.double_rep
   Math.Theta1.iso_rep
@@ -44,3 +48,15 @@ open MikeVerification in
   Refine.ThetaProduct.ProdStruct.double_rep4
   Refine.ThetaProduct.Rep4.isogenyEval
   Refine.ThetaProduct.weilQuadrics_prod4
+  Refine.ThetaProduct.kernel_cond_factor
+  Refine.ThetaProduct.isogenyChain_prod
+  Refine.ThetaProduct.isogenyChain_ofNull_prod
+  Math.Theta1.kernel_cond
+  Math.Theta1.kernel_cond_iff
+  Math.Theta1.cond_of_two_nsmul
+  Math.Theta1.ker_iso
+  Math.Theta1.isoData_of_two_nsmul
+  Math.Theta1.Chain.chain_hom
+  Refine.ThetaProduct.Chain1.isogenyChain_eq
+  Refine.ThetaProduct.isogenyChain_prod_hom
+  Refine.ThetaProduct.isogenyChain_diag_hom

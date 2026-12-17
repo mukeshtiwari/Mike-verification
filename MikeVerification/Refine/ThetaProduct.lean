@@ -1,4 +1,4 @@
-import MikeVerification.Refine.Theta
+import MikeVerification.Refine.WeilCodomain
 import MikeVerification.Refine.ThetaIsogeny
 import MikeVerification.Math.Theta1
 open WeierstrassCurve WeierstrassCurve.Affine
@@ -33,28 +33,19 @@ dimension-1 theory of `Math.Theta1` relates `θ⁽ᵏ⁾` to Mathlib's elliptic 
   (codomain, evaluation, doubling on the codomain) is verified on products, and steps compose.
 * `weilQuadrics_prod4`: the quadrics of Lemma H.5(2) hold at symmetric product null points.
 
-Not covered: that the kernel condition of `isogenyCodomain_prod` characterises the 8-torsion
-points above the kernel (it is stated on theta coordinates), the dimension-2 formulas of the
-gluing (`Struct2`, `twoIsogeny`), and anything about fourfolds that are not products, which is
-where MIKE's chain lives after the gluing.
+* `kernel_cond_factor`: the kernel condition of `isogenyCodomain_prod` says that the consumed
+  points are 8-torsion points above the kernel (`Math.Theta1.kernel_cond`; the converse is
+  `Theta1.cond_of_two_nsmul`).
+
+The whole chain on products is in `Refine/ThetaChainProduct.lean`. Not covered: the
+dimension-2 formulas of the gluing (`Struct2`, `twoIsogeny`), and anything about fourfolds that
+are not products, which is where MIKE's chain lives after the gluing.
 -/
 
 namespace MikeVerification.Refine.ThetaProduct
 open Impl.Theta Refine.Theta Refine.ThetaIsogeny Math
 
 variable {F : Type*} [Field F]
-
-/-- The coordinate of a dimension-1 theta point at index bit `b`. -/
-def sel (θ : F × F) (b : Bool) : F := if b then θ.2 else θ.1
-
-/-- The product of four dimension-1 theta points: `θ_i = ∏ₖ θ⁽ᵏ⁾_{iₖ}`, with `iₖ` bit `k` of
-`i` (the indexing `i = i₀ + 2 i₁ + 4 i₂ + 8 i₃` of `Impl.Theta`). -/
-def prod4 (θ : Fin 4 → F × F) : P4 F :=
-  Vector.ofFn fun i : Fin 16 => ∏ k : Fin 4, sel (θ k) ((i : ℕ).testBit k)
-
-theorem prod4_get (θ : Fin 4 → F × F) (i : ℕ) (hi : i < 16) :
-    (prod4 θ)[i] = ∏ k : Fin 4, sel (θ k) (i.testBit k) := by
-  simp [prod4]
 
 /-! ### The operations of `Impl.Theta` on product points -/
 
@@ -230,7 +221,7 @@ theorem double_rep4 {N : Fin 4 → F × F} (hN : ∀ k, Theta1.Null (N k).1 (N k
   rw [double_smul, double_prod4 hN h03 h12, map_map_mul]
 
 /-- **`isogenyEval` computes the product of the theta 2-isogenies `Theta1.iso`.** Given, for
-each factor, `rₖ² = aₖ² + bₖ²`, `sₖ² = aₖ² - bₖ²` and `s₀ₖ² = αₖ` (`Theta1.IsoData`), evaluating
+each factor, `(rₖ² : sₖ²) = (aₖ² + bₖ² : aₖ² - bₖ²)` and `s₀ₖ² = αₖ` (`Theta1.IsoData`), evaluating
 with the inverse dual null point `∏ₖ (1/rₖ, 1/sₖ)` maps a theta point of `(P₀, …, P₃)` to one of
 `(ψ₀ P₀, …, ψ₃ P₃)` on the product of the codomain curves, whose null point is
 `∏ₖ (rₖ + sₖ, rₖ - sₖ)`. Each `ψₖ` is a group homomorphism with kernel `{0, (αₖ, 0)}`
@@ -311,14 +302,17 @@ theorem Sim.pseudoInv {X : P4 F} {θ : Fin 4 → F × F} (h : Sim X θ)
   simp only [inv4, Vector.getElem_map, mul_inv]
   ring
 
-/-- A theta structure for the product of the curves of the null points `N k`: its two
-auxiliary points are the inverses they should be, up to scalars. -/
+/-- A theta structure for the product of the curves of the null points `N k`: its null point
+is the product null point, and its two auxiliary points are the inverses they should be, all up
+to scalars. -/
 structure ProdStruct (S : Struct4 F) (N : Fin 4 → F × F) : Prop where
+  null : Sim S.null N
   invNull : Sim S.invNull fun k => Theta1.inv (N k)
   invDualSq : Sim S.invDualSq fun k => Theta1.inv (Theta1.had (Theta1.sq (N k)))
 
 theorem prodStruct_ofNull {N : Fin 4 → F × F} (hN : ∀ k, Theta1.Null (N k).1 (N k).2)
     (h03 : N 3 = N 0) (h12 : N 2 = N 1) : ProdStruct (Struct4.ofNull (prod4 N)) N where
+  null := sim_prod4 N
   invNull := ⟨_, Finset.prod_ne_zero_iff.2 fun j _ =>
     compress_ne_zero (prod4_ne_zero (null_ne_zero hN)) j, ofNull_invNull hN h03 h12⟩
   invDualSq := ⟨_, Finset.prod_ne_zero_iff.2 fun j _ => by
@@ -337,6 +331,7 @@ theorem prodStruct_ofInvDual {I : P4 F} {J : Fin 4 → F × F} (h : Sim I J)
     rw [C4.decompress_had]
     exact (h.pseudoInv hJ (h.isSym h03 h12)).had
   constructor
+  · exact hnull
   · have := hnull.pseudoInv (null_ne_zero hN) (C4.decompress_isSym _)
     rwa [C4.compress_decompress] at this
   · have := hnull.sq.had.pseudoInv (dual_ne_zero hN)
@@ -353,151 +348,6 @@ theorem Sim.isogenyEval {I X : P4 F} {J θ : Fin 4 → F × F} (hI : Sim I J) (h
   (h.sq.had.mul hI).had
 
 /-! ### Algorithm 4 (`WeilCodomain`) on products -/
-
-/-! The sixteen coordinates of `weilCodomain`, written out. -/
-
-theorem weilCodomain_get0 (P Q : P4 F) : (weilCodomain P Q)[0] =
-    (((((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * Q[14]) * P[6]) * P[4] := rfl
-
-theorem weilCodomain_get1 (P Q : P4 F) : (weilCodomain P Q)[1] =
-    (P[12] * P[5]) * ((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) := rfl
-
-theorem weilCodomain_get2 (P Q : P4 F) : (weilCodomain P Q)[2] =
-    (((((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * Q[14]) * P[6]) * P[0] := rfl
-
-theorem weilCodomain_get3 (P Q : P4 F) : (weilCodomain P Q)[3] =
-    (P[8] * P[5]) * ((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) := rfl
-
-theorem weilCodomain_get4 (P Q : P4 F) : (weilCodomain P Q)[4] =
-    (((((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * Q[14]) * P[6]) * P[0] := rfl
-
-theorem weilCodomain_get5 (P Q : P4 F) : (weilCodomain P Q)[5] =
-    P[12] * (((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) * P[1]) := rfl
-
-theorem weilCodomain_get6 (P Q : P4 F) : (weilCodomain P Q)[6] =
-    ((((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * Q[14]) * (P[0] * P[2]) := rfl
-
-theorem weilCodomain_get7 (P Q : P4 F) : (weilCodomain P Q)[7] =
-    (((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * ((P[0] * P[2]) * Q[6]) := rfl
-
-theorem weilCodomain_get8 (P Q : P4 F) : (weilCodomain P Q)[8] =
-    (P[12] * P[5]) * ((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) := rfl
-
-theorem weilCodomain_get9 (P Q : P4 F) : (weilCodomain P Q)[9] =
-    ((P[12] * P[5]) * Q[1]) * (((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) := rfl
-
-theorem weilCodomain_get10 (P Q : P4 F) : (weilCodomain P Q)[10] =
-    P[12] * (((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) * P[1]) := rfl
-
-theorem weilCodomain_get11 (P Q : P4 F) : (weilCodomain P Q)[11] =
-    (((P[12] * P[5]) * Q[1]) * P[9]) * ((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) := rfl
-
-theorem weilCodomain_get12 (P Q : P4 F) : (weilCodomain P Q)[12] =
-    (P[8] * P[5]) * ((((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) * P[13]) * Q[9]) := rfl
-
-theorem weilCodomain_get13 (P Q : P4 F) : (weilCodomain P Q)[13] =
-    (((P[12] * P[5]) * Q[1]) * P[9]) * ((((P[0] * P[2]) * Q[6]) * Q[7]) * P[15]) := rfl
-
-theorem weilCodomain_get14 (P Q : P4 F) : (weilCodomain P Q)[14] =
-    (((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * Q[15]) * ((P[0] * P[2]) * Q[6]) := rfl
-
-theorem weilCodomain_get15 (P Q : P4 F) : (weilCodomain P Q)[15] =
-    ((((P[12] * P[5]) * Q[1]) * P[9]) * P[11]) * (((P[0] * P[2]) * Q[6]) * Q[7]) := rfl
-
--- Every `P[k]` in the certificates below elaborates an index bound.
-set_option maxHeartbeats 1600000 in
-/-- Algorithm 4, generically: if the coordinates of `P` satisfy `P_{i+4} / P_i = s₁ / r₁` and
-those of `Q` satisfy `Q_{i+8} / Q_i = s₀ / r₀`, on the nine index pairs that Algorithm 4 reads,
-then `weilCodomain P Q` is proportional to the inverse of the product point of
-`(r₀, s₀), (r₁, s₁), (r₁, s₁), (r₀, s₀)`. -/
-theorem weilCodomain_mul (P Q : P4 F) {r0 s0 r1 s1 : F}
-    (hP0 : P[4] * r1 = P[0] * s1) (hP1 : P[5] * r1 = P[1] * s1) (hP8 : P[12] * r1 = P[8] * s1)
-    (hP9 : P[13] * r1 = P[9] * s1) (hP11 : P[15] * r1 = P[11] * s1)
-    (hP2 : P[6] * r1 = P[2] * s1) (hQ1 : Q[9] * r0 = Q[1] * s0) (hQ7 : Q[15] * r0 = Q[7] * s0)
-    (hQ6 : Q[14] * r0 = Q[6] * s0) (i : ℕ) (hi : i < 16) :
-    (prod4 ![(r0, s0), (r1, s1), (r1, s1), (r0, s0)])[i] * (weilCodomain P Q)[i] =
-      r0 * r1 * r1 * r0 * (weilCodomain P Q)[0] := by
-  interval_cases i <;>
-    simp +decide only [weilCodomain_get0, weilCodomain_get1, weilCodomain_get2,
-      weilCodomain_get3, weilCodomain_get4, weilCodomain_get5, weilCodomain_get6,
-      weilCodomain_get7, weilCodomain_get8, weilCodomain_get9, weilCodomain_get10,
-      weilCodomain_get11, weilCodomain_get12, weilCodomain_get13, weilCodomain_get14,
-      weilCodomain_get15, prod4_get, Fin.prod_univ_four, sel, Fin.isValue,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val, ite_true, ite_false]
-  · linear_combination (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) *
-      hQ1 + (P[0] * P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] *
-      P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] *
-      P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] *
-      Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      r1) * hP0
-  · linear_combination (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) *
-      hP0
-  · linear_combination (-P[0] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * Q[9] * r0 * r1 * s0) *
-      hP8 + (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) * hQ1 + (P[0] *
-      P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] * P[12] * P[2] *
-      P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] *
-      Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) *
-      hP0
-  · linear_combination (-P[0] * P[12] * P[13] * P[15] * P[2] * Q[6] * Q[7] * Q[9] * r0 * r1 * s0)
-      * hP1 + (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) * hQ1 + (P[0] *
-      P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] * P[12] * P[2] *
-      P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] *
-      Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) *
-      hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) *
-      hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] *
-      P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) *
-      hQ1 + (P[0] * P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] *
-      P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] *
-      P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] *
-      Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      r1) * hP0
-  · linear_combination (P[0] * P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9
-      + (P[0] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] *
-      P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] *
-      P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] *
-      Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] *
-      r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[12] * P[13] * P[15] * P[2] * Q[6] * Q[7] * Q[9] * r0 * r1 * s0)
-      * hP1 + (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) * hQ1 + (P[0] *
-      P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] * P[12] * P[2] *
-      P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] *
-      Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (P[0] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11
-      + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11]
-      * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] *
-      P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] *
-      Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * Q[9] * r0 * r1 * s0) *
-      hP8 + (P[0] * P[12] * P[13] * P[15] * P[2] * P[5] * Q[6] * Q[7] * r1^2 * s0) * hQ1 + (P[0] *
-      P[12] * P[15] * P[2] * P[5] * Q[1] * Q[6] * Q[7] * r1 * s0^2) * hP9 + (P[0] * P[12] * P[2] *
-      P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11 + (-P[0] * P[11] * P[12] * P[2] * P[5] *
-      P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] *
-      Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 *
-      s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (P[0] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * Q[7] * s0^2 * s1) * hP11
-      + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) * hQ7 + (-P[0] * P[11]
-      * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] * P[11] * P[12] * P[5] *
-      P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] * P[6] * P[9] * Q[1] *
-      Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) *
-      hQ6 + (-P[0] * P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] *
-      P[12] * P[5] * P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
-  · linear_combination (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[6] * s0 * s1^2) *
-      hQ7 + (-P[0] * P[11] * P[12] * P[2] * P[5] * P[9] * Q[1] * Q[15] * r0 * s1^2) * hQ6 + (-P[0] *
-      P[11] * P[12] * P[5] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * s1) * hP2 + (-P[11] * P[12] * P[5] *
-      P[6] * P[9] * Q[1] * Q[14] * Q[15] * r0^2 * r1) * hP0
 
 /-- **Algorithm 4 on products.** Let `(1/rₖ, 1/sₖ)` be the inverse dual null points of the
 factors, with `(r₃, s₃) = (r₀, s₀)` and `(r₂, s₂) = (r₁, s₁)`. If `P` is a product point whose
@@ -560,7 +410,7 @@ theorem eval_snd_eq_zero_iff {r s : F} (hr : r ≠ 0) (hs : s ≠ 0) (θ : F × 
     rw [h1, h2]; field_simp; ring
 
 /-- **A 2-isogeny step of the dimension-4 chain, on products.** Let each factor have a theta
-2-isogeny (`Theta1.IsoData`: `rₖ² = aₖ² + bₖ²`, `sₖ² = aₖ² - bₖ²`), symmetric in the factors.
+2-isogeny (`Theta1.IsoData`: `(rₖ² : sₖ²) = (aₖ² + bₖ² : aₖ² - bₖ²)`), symmetric in the factors.
 Let `K₁`, `K₂` be product points such that `H(K₁²)` is proportional to `(r₂, s₂)` in factor 2
 and `H(K₂²)` to `(r₃, s₃)` in factor 3 (by `eval_snd_eq_zero_iff`: the image of that factor has
 second theta coordinate `0`), with all coordinates of `H(K₁²)`, `H(K₂²)` nonzero. Then
@@ -625,6 +475,17 @@ theorem Rep4.isogenyEval {R : Fin 4 → F × F} {s₀ : Fin 4 → F}
       (Impl.Theta.isogenyEval I Θ) := by
   obtain ⟨θ, hθ, hs⟩ := rep4_iff.1 h
   exact rep4_iff.2 ⟨_, fun k => Theta1.iso_rep (hd k) (hθ k), hI.isogenyEval hs⟩
+
+/-- **The kernel condition of `isogenyCodomain_prod`, on points.** If `θ` represents `T` and
+`H(θ²) = μ · (r, s)` (the condition on factor 2 of `K₁` and factor 3 of `K₂`), then `[4]T` is
+the kernel generator `(α, 0)` of `ψ = Theta1.iso hd`, and `[2]ψ(T)` is the kernel generator of
+the codomain: `T` is an 8-torsion point above the kernel, and `ψ(T)` a 4-torsion point above the
+kernel of the next step (`Theta1.kernel_cond`; `Theta1.cond_of_two_nsmul` for the converse). -/
+theorem kernel_cond_factor {a b r s s₀ : F} (hd : Theta1.IsoData a b r s s₀)
+    {T : (Mont (Theta1.montA a b)).toAffine.Point} {θ : F × F} (h : Theta1.ThetaRep a b T θ)
+    {μ : F} (hk : Theta1.had (Theta1.sq θ) = (μ * r, μ * s)) :
+    (4 : ℕ) • T = Theta1.kerPt hd.null ∧ (2 : ℕ) • Theta1.iso hd T = Theta1.kerPt hd.cod :=
+  Theta1.kernel_cond hd h ((eval_snd_eq_zero_iff hd.r0 hd.s0 θ).2 ⟨μ, hk⟩)
 
 end Geometric
 

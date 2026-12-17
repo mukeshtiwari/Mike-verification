@@ -16,7 +16,9 @@ null point satisfying Lemma H.5 (`NullRel`) this gives exactly
 so `absoluteInvariants = (λ² J₂, λ³ J₃, λ⁴ J₄, λ⁵ J₅)` with `λ = 2 / I₀` (`absoluteInvariants_eq`):
 the hashed value is the point `J_MIKE(X) ∈ P(1,2,3,4,5)` normalised by `J₁ ↦ 2 J₁ / I₀` (`= 6`
 when `J₁ = 3 I₀`). Consequently (`absoluteInvariants_congr`) two parties whose codomains have
-theta null points related as in the conclusion of Theorem 4.2 hash the same value.
+theta null points related as in the conclusion of Theorem 4.2 hash the same value. Only the
+rescaling of `I₀` and of the power sums `J₂, …, J₅` matters (`absoluteInvariants_congr_of_J`),
+which is what the correctness theorem uses.
 -/
 
 namespace MikeVerification.Refine.Invariants
@@ -93,5 +95,22 @@ theorem absoluteInvariants_congr {S S' : Struct4 F} (h : NullRel (nullFn S))
   unfold act at hJ
   simp only [J_smul, act, h0, mul_inv, Prod.mk.injEq, hJ]
   refine ⟨?_, ?_, ?_, ?_⟩ <;> field_simp
+
+/-- **Hashed invariants are an isomorphism invariant, from the power sums alone.** If the theta
+null points of two codomains satisfy Lemma H.5 and `I₀ = c I₀'`, `J_n = cⁿ J_n'` (`n ≥ 1`) for a
+nonzero `c` (as `Math.Invariants.imike_of_thetaChange` gives), the executable
+`absoluteInvariants` agree exactly. Neither `I₀` nor any other invariant needs to be nonzero. -/
+theorem absoluteInvariants_congr_of_J {S S' : Struct4 F} (h : NullRel (nullFn S))
+    (h' : NullRel (nullFn S')) {c : F} (hc : c ≠ 0)
+    (h0 : IMIKE (nullFn S) 0 = c * IMIKE (nullFn S') 0)
+    (hJ : ∀ n, n ≠ 0 → J (IMIKE (nullFn S)) n = c ^ n * J (IMIKE (nullFn S')) n) :
+    absoluteInvariants S = absoluteInvariants S' := by
+  rw [absoluteInvariants_eq S h rfl, absoluteInvariants_eq S' h' rfl, hJ 2 (by norm_num),
+    hJ 3 (by norm_num), hJ 4 (by norm_num), hJ 5 (by norm_num), h0]
+  have key (k : ℕ) (x y : F) : (2 * (c * x)⁻¹) ^ k * (c ^ k * y) = (2 * x⁻¹) ^ k * y := by
+    rw [mul_inv]
+    calc _ = (2 * x⁻¹) ^ k * (c⁻¹ * c) ^ k * y := by ring
+      _ = _ := by rw [inv_mul_cancel₀ hc, one_pow, mul_one]
+  simp only [key]
 
 end MikeVerification.Refine.Invariants

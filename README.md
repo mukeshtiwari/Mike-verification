@@ -18,14 +18,16 @@ MikeVerification/
                 MIKE invariants, S_MIKE, Algorithm 3, Lemma H.1 (Invariants),
                 Proposition H.2 and Theorem 4.2 in coordinate form (ThetaChange),
                 level-2 theta coordinates on elliptic curves: theta doubling and the theta
-                2-isogeny act on Mathlib points (Theta1),
+                2-isogeny act on Mathlib points (Theta1), and the dimension-1 theta chain has
+                kernel ⟨[4]T⟩ (Theta1Chain),
                 an N+1 primality test in (ℤ/N)[i] (Primality)
   Spec/      -- MIKE as a NIKE: Figure 1, invariant-keyed NIKE, hashed NIKE of §4.4
   Impl/      -- executable MIKE: 𝔽_{p²}, curves, x-only 4-isogeny chains, theta coordinates
                 (dims 2 and 4), gluing (Algs 5–10), SHA3-256, KeyGen/SharedSecret (Algs 1–4),
                 the CTR_DRBG that seeds the reference test vectors (DRBG)
   Refine/    -- Impl ↔ Math/Spec theorems (Fp2, Curve, XOnly, Torsion, IsogenyChain,
-                Normalise, Theta, ThetaIsogeny, ThetaProduct, Invariants, Protocol), the
+                Normalise, Theta, ThetaIsogeny, WeilCodomain, ThetaProduct, ThetaChainProduct,
+                Invariants, Protocol), the
                 concrete parameter
                 sets (Primes)
   Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses;
@@ -126,6 +128,34 @@ stated over `Params`.
   (`ProdStruct.double_rep4`, `Rep4.isogenyEval`). The quadrics of Lemma H.5(2) hold at
   symmetric product null points (`weilQuadrics_prod4`). An example over `𝔽₂₃` shows that
   the hypotheses can be satisfied.
+- `Math.Theta1` (kernel condition): the points consumed by Algorithm 4 are 8-torsion points
+  above the kernel. If the image of `T` under the theta 2-isogeny has theta coordinates
+  `(x : 0)`, then `[4]T = (α, 0)`, and `[2]ψ(T)` is the kernel generator of the next step
+  (`kernel_cond`; on products, `ThetaProduct.kernel_cond_factor`). The condition holds exactly
+  when `[2]T = (a/b, ±y)` (`kernel_cond_iff`), and then for one of the two signs of `s`
+  (`cond_of_two_nsmul`). The other 8-torsion points above `(α, 0)`, with `[2]T = (b/a, ±y)`,
+  are not compatible with the theta structure.
+- `Refine.ThetaChainProduct`: started on a product theta structure and product kernel points,
+  the whole dimension-4 chain `Impl.Theta.isogenyChain` (balanced strategy, Algorithm 4,
+  evaluations, doublings) follows `Chain1`, the same strategy run factorwise with the
+  dimension-1 formulas. Whenever `Chain1` succeeds with null points `N'`, the
+  implementation's codomain null point is a nonzero multiple of the product null point of
+  `N'` (`isogenyChain_prod`, `isogenyChain_ofNull_prod`). An example over `𝔽₂₃` shows that
+  `Chain1` can succeed. On null points, `Chain1` is two dimension-1 chains
+  (`Chain1.isogenyChain_eq`), so the implementation's chain on `E₀ × E₁ × E₁ × E₀` computes
+  `E'₀ × E'₁ × E'₁ × E'₀`, where `Φⱼ : Eⱼ(F) →+ E'ⱼ(F)` is a group homomorphism with kernel
+  exactly `⟨[4]Tⱼ⟩` for the kernel points `Tⱼ` (`isogenyChain_prod_hom`). For diagonal kernel
+  points `(σ, σ)`, `σ = (θ₀, θ₁, θ₁, θ₀)`, no step is degenerate and the hypothesis that
+  `Chain1` succeeds goes (`isogenyChain_diag_hom`).
+- `Math.Theta1Chain`: the dimension-1 theta isogeny chain (the balanced strategy of
+  `Impl.Theta.isogenyChain`, reading each codomain off the kernel point it consumes) on
+  Mathlib points. If `θ` represents `T` with `[2^e]T = (a/b, y)`, every step is a theta
+  2-isogeny, and their composite `Φ : E_{a,b}(F) →+ E'(F)` has kernel exactly `⟨[4]T⟩`, cyclic
+  of order `2^e` (`chain_hom`). The proof tracks the strategy: every list entry of order `o`,
+  with `n` steps to go, represents `Φᵢ([2^(n-o)]T)`, and `fill` always stops at an entry of
+  order 1. For this, `Theta1.IsoData` asks only `(r² : s²) = (a² + b² : a² - b²)`, since the
+  chain never normalises its null points, and the data of each step is read off the kernel
+  point (`isoData_of_two_nsmul`; the square root of `α` is `((a/b)² - 1)/(2y)`).
 - `Refine.Theta`: the Hadamard transforms are the character sums and square to `2^g`. The
   fast compressed transform agrees with the full one on `[i]`-symmetric points, and
   compression and the pseudo-inverse are correct.
@@ -166,10 +196,17 @@ stated over `Params`.
   honest parties are isomorphic. The set of honest keys is fixed (`ValidSk`), not a field of
   the model, so the model cannot be satisfied vacuously;
 - the Mumford-theoretic core of Theorem 4.2 (Lemmas H.2–H.3 and the theta transformation
-  formula): `[i]`-adapted null points of isomorphic fourfolds differ by a `GL₄(𝔽₂)` index
-  permutation, signs and a scalar;
-- nonvanishing of the `[i]`-even adapted coordinates of honestly computed null points;
+  formula): `[i]`-adapted null points of isomorphic fourfolds differ by an index permutation
+  fixing `0`, signs and a scalar. The paper's form, with a `GL₄(𝔽₂)` permutation, is
+  stronger (`thetaChange_of_linear`);
 - Lemma H.5(2), the quadrics `F₁, …, F₆`, for honestly computed null points.
+
+Earlier versions also assumed that the `[i]`-even adapted coordinates of computed null points
+are nonzero. That is no longer needed: the hash depends only on `I₀` and the power sums
+`J_n`, and these rescale correctly under any change of theta structure, with or without zero
+coordinates (`Math.Invariants.imike_of_thetaChange`,
+`Refine.Invariants.absoluteInvariants_congr_of_J`). The paper's `S_MIKE` form of Theorem 4.2,
+which does need nonvanishing, is still proved (`Refine.Protocol.thm42`).
 
 The generic theorems also take `[Fact pr.p.Prime]`, `[Fact (¬ IsSquare (-1 : ZMod p))]`,
 `4 ≤ e`, `e` even, and `setup pr = some S`. All but the last are proved for the six concrete
@@ -184,7 +221,7 @@ See `Trusted/Axioms.lean`.
 - SHA3-256 against the FIPS 202 vectors;
 - differentially against mike_rs (see below);
 - for all six parameter sets, on the codomains of the test vectors: the hypotheses `notFp` and
-  `basis` on both public keys, Lemma H.5, the adapted-coordinate hypotheses, `J₁ = 3I₀` and
+  `basis` on both public keys, Lemma H.5, the adapted-coordinate conditions, `J₁ = 3I₀` and
   `J_MIKE(X_AB) = J_MIKE(X_BA)` (`Test/Invariants.lean`);
 - the CTR_DRBG: AES-256 against FIPS 197 C.3, and the seeds of the reference test vectors
   reproduce all twelve secret keys.
@@ -200,9 +237,10 @@ See `Trusted/Axioms.lean`.
 - what the theta 2-isogeny, gluing and doubling formulas compute on fourfolds that are not
   products of elliptic curves. This is where MIKE's chain lives after the gluing, and Mathlib
   has no abelian varieties of dimension > 1. `Refine.ThetaProduct` covers products of four
-  elliptic curves, except the dimension-2 gluing formulas. Its kernel condition for
-  Algorithm 4 is stated on theta coordinates, and is not proved to characterise the
-  8-torsion points above the kernel. The formulas are exercised by the KATs, and `Refine.ThetaIsogeny` proves their
+  elliptic curves, except the dimension-2 gluing formulas, and `Refine.ThetaChainProduct` the
+  whole chain on products (a product of chains of 2-isogenies with kernels `⟨[4]Tⱼ⟩`). A
+  gluing step never starts from a product kernel, so none of this applies to it. The formulas are
+  exercised by the KATs, and `Refine.ThetaIsogeny` proves their
   algebraic consistency. The quadrics of Lemma H.5(2) at a codomain do not follow formally
   from the formulas (they fail on random inputs), so `weilQuadrics` stays a hypothesis.
 

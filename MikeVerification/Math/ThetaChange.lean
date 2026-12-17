@@ -24,6 +24,9 @@ This file proves the combinatorial content:
 * `thm42_of_thetaChange`: given the relation `b' ∘ π = λ ε b` for `[i]`-symmetric null points
   with nonvanishing `[i]`-even adapted coordinates, the MIKE invariants satisfy
   `I_MIKE(a') = λ⁻² · σ(I_MIKE(a))` for some `σ ∈ S_MIKE` — the conclusion of Theorem 4.2.
+* `imike_of_thetaChange`: what the hashed invariants need, under weaker hypotheses: for *any*
+  injective `π` fixing `0`, and with no nonvanishing condition, `I₀` and the power sums
+  `J_n` rescale by `λ²` and `λ^{2n}`. This is what `Refine.Protocol.mike_correct` uses.
 -/
 
 namespace MikeVerification.Math.Invariants
@@ -208,5 +211,63 @@ theorem thm42_of_thetaChange {a a' : Fin 16 → F} (ha : Sym a) (ha' : Sym a')
   have := congrArg (· ^ 2) (h (ilab k))
   rw [this, mul_pow, mul_pow, hε2, mul_one, ← mul_assoc, ← mul_pow, Units.inv_mul, one_pow,
     one_mul]
+
+/-! ### What the hashed invariants need from a change of theta structure
+
+The correctness of MIKE does not need the full conclusion of Theorem 4.2: the hashed value
+(Algorithm 3) depends only on `I₀` and the power sums `J_k` of `I₁, …, I₉`, which are invariant
+under *every* permutation of `I₁, …, I₉`, not only those of `S_MIKE`. So the change of theta
+structure may be any bijection of `Z₂⁴` fixing `0` (the `GL₄(𝔽₂)` permutations of Lemmas H.2–H.3
+are among them, `linOf_zero`), and no coordinate needs to be nonzero: a bijection that sends an
+`[i]`-odd index to an `[i]`-even one only meets zero coordinates there, and these do not
+contribute to the power sums. -/
+
+/-- A `GL₄(𝔽₂)` index permutation fixes `0`. -/
+theorem linOf_zero (u : Fin 4 → Fin 16) : linOf u 0 = 0 := by
+  simp [linOf, xor16_zero]
+
+theorem ilab_injective : Function.Injective ilab := by decide
+
+theorem mem_odd_of_notMem_image {j : Fin 16} (h : j ∉ Finset.univ.image ilab) : j ∈ oddList := by
+  revert j; decide
+
+/-- A function on `Z₂⁴` vanishing at the `[i]`-odd indices has the same sum over the `[i]`-even
+indices (in the labelling of Lemma H.1) as over all of `Z₂⁴`. -/
+theorem sum_ilab {M : Type*} [AddCommMonoid M] {f : Fin 16 → M} (hf : ∀ j ∈ oddList, f j = 0) :
+    ∑ k, f (ilab k) = ∑ j, f j := by
+  rw [← Finset.sum_image (f := f) fun x _ y _ h => ilab_injective h]
+  exact Finset.sum_subset (Finset.subset_univ _) fun j _ hj => hf j (mem_odd_of_notMem_image hj)
+
+/-- At an `[i]`-symmetric null point, `Σₖ I_k^n = Σⱼ b_j^{2n}` over all sixteen adapted
+coordinates, for `n ≥ 1`. -/
+theorem sum_IMIKE_pow {a : Fin 16 → F} (ha : Sym a) {n : ℕ} (hn : n ≠ 0) :
+    ∑ k, IMIKE a k ^ n = ∑ j, adapted a j ^ (2 * n) := by
+  rw [IMIKE_eq_adapted_sq ha]
+  simp only [← pow_mul]
+  exact sum_ilab (f := fun j => adapted a j ^ (2 * n)) fun j hj => by
+    rw [adapted_odd_eq_zero ha hj, zero_pow (by omega)]
+
+/-- **Theorem 4.2 (⇒), the part the hash needs.** Let `a, a'` be `[i]`-symmetric theta null
+points whose adapted coordinates satisfy `b (π i) = λ ε_i b' i` for an injective `π` fixing `0`
+and signs `ε_i = ±1`. Then `I₀ = λ² I₀'` and `J_n = λ^{2n} J_n'` for every `n ≥ 1`. No
+coordinate needs to be nonzero, and `π` need not be linear. -/
+theorem imike_of_thetaChange {a a' : Fin 16 → F} (ha : Sym a) (ha' : Sym a')
+    {π : Fin 16 → Fin 16} (hπ : Function.Injective π) (h0 : π 0 = 0) {ε : Fin 16 → F}
+    (hε : ∀ i, ε i = 1 ∨ ε i = -1) (l : F) (h : ∀ i, adapted a (π i) = l * ε i * adapted a' i) :
+    IMIKE a 0 = l ^ 2 * IMIKE a' 0 ∧
+      ∀ n, n ≠ 0 → J (IMIKE a) n = (l ^ 2) ^ n * J (IMIKE a') n := by
+  have hsq : ∀ i, adapted a (π i) ^ 2 = l ^ 2 * adapted a' i ^ 2 := fun i => by
+    rw [h]; rcases hε i with e | e <;> rw [e] <;> ring
+  have hI0 : IMIKE a 0 = l ^ 2 * IMIKE a' 0 := by
+    rw [IMIKE_eq_adapted_sq ha, IMIKE_eq_adapted_sq ha']
+    have := hsq 0
+    rw [h0] at this
+    exact this
+  refine ⟨hI0, fun n hn => ?_⟩
+  rw [J_eq, J_eq, sum_IMIKE_pow ha hn, sum_IMIKE_pow ha' hn, hI0]
+  have hb : Function.Bijective π := Finite.injective_iff_bijective.mp hπ
+  rw [← Equiv.sum_comp (Equiv.ofBijective π hb) (fun j => adapted a j ^ (2 * n))]
+  simp only [Equiv.ofBijective_apply, pow_mul, hsq, mul_pow, ← Finset.mul_sum]
+  ring
 
 end MikeVerification.Math.Invariants
