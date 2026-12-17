@@ -78,7 +78,8 @@ Still outside the proved part, and checked only by the known-answer tests (`Test
   (`Impl.Theta`, `Impl.Gluing`) on fourfolds that are not products of elliptic curves.
   `Refine.ThetaIsogeny` proves their algebraic consistency (`[i]`-equivariance, `[2]0 = 0`,
   doubling as two 2-isogeny steps). On products of elliptic curves, `Refine.ThetaProduct`
-  proves that doubling is `[2]` and that the 2-isogeny formula is a product of 2-isogenies;
+  proves that doubling is `[2]`, that the 2-isogeny formula is a product of 2-isogenies, and
+  that Algorithm 4 returns the product codomain;
 * that the deterministic choices agree with `mike_py` byte for byte (`Impl.Curve.torsionBasis`,
   `Impl.Mike.normalise`).
 

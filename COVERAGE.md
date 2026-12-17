@@ -51,7 +51,7 @@ Status:
 | Lemmas C.1–C.3, Theorem C.1 (Weil restriction, Scholten isogeny) | — | Not formalised |
 | Appendix D (⊗-MIKE) | — | Not formalised |
 | Theorem E.1 (theta 2-isogeny formulas) | `Impl.Theta.isogenyCodomain`, `isogenyEval`; `Refine.ThetaIsogeny.isogenyEval_tauAct`, `double_eq_isogeny_comp`, `nullRel_isogenyCodomain` | Proved (part): `[i]`-equivariance, `[2]0 = 0`, doubling as two steps. On products of elliptic curves (`Refine.ThetaProduct.isogenyEval_rep4`, `double_rep4`; `Math.Theta1.iso_rep`, `double_rep`), `isogenyEval` is the product of theta 2-isogenies (homomorphisms with kernel `{0, (α, 0)}`) and doubling is `[2]`. The geometric meaning on non-product fourfolds is Not formalised. Tested |
-| Algorithm 4 (WeilCodomain) | `Impl.Theta.weilCodomain`; `Refine.ThetaIsogeny.weilQuadrics_ofInvDual`, `ofInvDual_invNull_isSym` | Proved (part): Lemma H.5 transfers from the dual null point, and the output is `[i]`-symmetric. Tested |
+| Algorithm 4 (WeilCodomain) | `Impl.Theta.weilCodomain`; `Refine.ThetaIsogeny.weilQuadrics_ofInvDual`, `ofInvDual_invNull_isSym` | Proved (part): Lemma H.5 transfers from the dual null point, and the output is `[i]`-symmetric. On products of elliptic curves it returns the product inverse dual null point (`Refine.ThetaProduct.weilCodomain_sim`, `isogenyCodomain_prod`). Tested |
 
 ## Appendix F (kernels, gluing)
 
@@ -78,7 +78,7 @@ Status:
 | Proposition H.2 (index permutations preserving `[i]`-odd indices act by `S_MIKE`) | `Math.Invariants.propH2` (in `Math/ThetaChange.lean`) | Proved (kernel computation) |
 | Lemma H.4 (`S_MIKE` and scalars preserve `J_MIKE`) | `Math.Invariants.JMIKE_congr` | Proved |
 | Lemma H.5(1) (null points are `[i]`-symmetric) | `Refine.Theta.isogenyChain_isSym`; `Refine.Protocol.sharedCodomain_isSym` | Proved |
-| Lemma H.5(2) (quadrics `F₁, …, F₆`) | `MikeModel.weilQuadrics`; `Refine.ThetaIsogeny.weilQuadrics_had_iff` | Assumed. Self-duality is Proved. Tested on all six parameter sets (`Test.Invariants`) |
+| Lemma H.5(2) (quadrics `F₁, …, F₆`) | `MikeModel.weilQuadrics`; `Refine.ThetaIsogeny.weilQuadrics_had_iff` | Assumed. Self-duality is Proved. Proved at symmetric product null points (`Refine.ThetaProduct.weilQuadrics_prod4`). Tested on all six parameter sets (`Test.Invariants`) |
 | Nonvanishing of the `[i]`-even adapted coordinates (used by Algorithm 3) | `MikeModel.nonvanishing` | Assumed. Tested on all six parameter sets |
 | Lemmas H.6–H.9 (proof of Theorem 4.3) | — | Not formalised |
 

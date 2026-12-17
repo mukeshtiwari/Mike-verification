@@ -16,7 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Builds the library, including the known-answer tests and the numerical checks of the
-      # model hypotheses (`Test/`): a failing `#guard` fails the build.
+      # model hypotheses (`Test/`): a failing `#guard` fails the build. `Test/Axioms.lean`
+      # fails it if a headline theorem uses an axiom other than Lean's standard three.
       - uses: leanprover/lean-action@v1
 
   difftest:

@@ -28,7 +28,9 @@ MikeVerification/
                 Normalise, Theta, ThetaIsogeny, ThetaProduct, Invariants, Protocol), the
                 concrete parameter
                 sets (Primes)
-  Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses
+  Test/      -- known-answer tests for all six parameter sets; numerical checks of hypotheses;
+                a build-time check that the headline theorems use only Lean's three standard
+                axioms (Axioms)
 ```
 
 Dependencies flow downward only: `Trusted → Math → Spec → Impl → Refine`, and `Test`
@@ -116,8 +118,14 @@ stated over `Params`.
   Hadamard transform of `Impl.Theta` tensorizes on product points (`had_prod4`). For the
   `[i]`-symmetric product null point of `E₀ × E₁ × E₁ × E₀`, `Struct4.double` therefore
   computes `[2]` on each factor (`double_rep4`), and `isogenyEval` computes the product of
-  the theta 2-isogenies (`isogenyEval_rep4`). An example over `𝔽₁₁` shows that the
-  hypotheses can be satisfied.
+  the theta 2-isogenies (`isogenyEval_rep4`). Algorithm 4 followed by `Struct4.ofInvDual`,
+  fed with product points satisfying the kernel condition, returns the product inverse dual
+  null point and a theta structure of the product of the codomain curves
+  (`isogenyCodomain_prod`). So a whole step of the dimension-4 chain (codomain, evaluation,
+  doubling on the codomain) is verified on products, and steps compose
+  (`ProdStruct.double_rep4`, `Rep4.isogenyEval`). The quadrics of Lemma H.5(2) hold at
+  symmetric product null points (`weilQuadrics_prod4`). An example over `𝔽₂₃` shows that
+  the hypotheses can be satisfied.
 - `Refine.Theta`: the Hadamard transforms are the character sums and square to `2^g`. The
   fast compressed transform agrees with the full one on `[i]`-symmetric points, and
   compression and the pseudo-inverse are correct.
@@ -192,8 +200,9 @@ See `Trusted/Axioms.lean`.
 - what the theta 2-isogeny, gluing and doubling formulas compute on fourfolds that are not
   products of elliptic curves. This is where MIKE's chain lives after the gluing, and Mathlib
   has no abelian varieties of dimension > 1. `Refine.ThetaProduct` covers products of four
-  elliptic curves, except the codomain computation of Algorithm 4 and the dimension-2 gluing
-  formulas. The formulas are exercised by the KATs, and `Refine.ThetaIsogeny` proves their
+  elliptic curves, except the dimension-2 gluing formulas. Its kernel condition for
+  Algorithm 4 is stated on theta coordinates, and is not proved to characterise the
+  8-torsion points above the kernel. The formulas are exercised by the KATs, and `Refine.ThetaIsogeny` proves their
   algebraic consistency. The quadrics of Lemma H.5(2) at a codomain do not follow formally
   from the formulas (they fail on random inputs), so `weilQuadrics` stays a hypothesis.
 
